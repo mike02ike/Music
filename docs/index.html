@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play or Skip</title>
+<meta name="description" content="Drop in your Apple Music library file and see which artists you love, which you skip, and the songs you forgot about.">
+<meta property="og:title" content="Play or Skip">
+<meta property="og:description" content="Which artists do you love, and which do you just skip? Find out from your Apple Music library.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17110f);--ink:light-dark(#1b1310,#fff4ec);--soft:light-dark(#6b5c55,#c4b1a6);--line:light-dark(#e6dcd5,#40322c);--yel:#ffcf33;--pink:#ff9dbb;--red:#ff6a45;--blue:#8fd0ff;--dark:#1b1310}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5.4vw,52px)}h2{font-size:clamp(22px,3vw,30px)}
+p{margin:0;max-width:66ch}
+.band{padding:clamp(24px,4vw,52px) max(16px,5vw)}
+.in{max-width:1240px;margin:auto}
+button,.file{font:700 16px Figtree,system-ui,sans-serif;min-height:46px;padding:10px 20px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+.file{background:var(--ink);color:var(--bg)}
+:focus-visible,.file:focus-within{outline:3px solid var(--red);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-bottom:22px}
+.top .in{display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+#status{font-weight:600}#status.bad{color:light-dark(#b3240a,#ff9a80)}
+#picbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}#picbar p{flex:1 1 320px;font-size:14px;color:var(--soft)}
+details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:700;min-height:32px}
+ol{margin:8px 0 0;padding-left:22px}li{margin:5px 0}
+body.over{outline:8px solid var(--red);outline-offset:-8px}
+</style>
+<header class="band top"><div class="in">
+  <h1 id="title">Which artists do you love, and which do you just skip?</h1>
+  <p id="lede">Drop in your Apple Music library file to find out. The file is read inside this page and never uploaded.</p>
+  <div class="row">
+    <label class="file">Choose Library.xml<input type="file" id="file" accept=".xml,text/xml"></label>
+    <button id="card" type="button">Save my results as a picture</button>
+    <button id="sample" type="button" hidden>Back to sample data</button>
+    <span id="status" role="status">Showing sample data, with made-up artists and songs.</span>
+  </div>
+  <div id="picbar" hidden>
+    <button id="pics" type="button" aria-pressed="false">Show pictures</button>
+    <p id="picnote">Adds artist photos and album covers from Deezer. This sends the names of the artists and albums you're looking at to Deezer, but not your file or your play counts.</p>
+  </div>
+  <details id="how"><summary>How do I get my library file?</summary>
+    <ol>
+      <li>On a Mac, open the <b>Music</b> app. On Windows, open <b>iTunes</b>.</li>
+      <li>In the menu, choose <b>File</b>, then <b>Library</b>, then <b>Export Library</b>.</li>
+      <li>Save it, then choose that file above or drag it onto this page.</li>
+    </ol>
+    <p style="margin-top:8px">You need a computer for this. The Music app on an iPhone can't export this file, and Spotify libraries don't work here.</p>
+  </details>
+</div></header>
+
+<style>
+.quad{padding:0}
+#plot{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+#plot text{font-family:Figtree,system-ui,sans-serif;fill:#1b1310}
+#plot .q{font-family:"Dela Gothic One",Impact,sans-serif}
+.tools{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end}
+.tools label{display:grid;gap:4px;font-weight:600;font-size:15px}
+input[type=search]{font:16px Figtree,system-ui,sans-serif;min-height:44px;padding:8px 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);width:min(260px,100%)}
+input[type=range]{height:44px;width:200px;accent-color:var(--red)}
+#pick{flex:1 1 340px;font-size:17px;min-height:80px}
+#pick b{font-size:20px}
+.note{color:var(--soft);font-size:14px;margin-top:12px}
+</style>
+<section class="quad" aria-label="Play count versus skip rate by artist"><svg id="plot" role="img" aria-label="Every artist placed by how often you play them and how often you skip them"></svg></section>
+<style>
+.groups{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:26px}
+.groups section{background:var(--c);color:var(--dark);padding:16px}
+.groups h2{font-size:18px}.groups p{font-size:14px;margin:6px 0 8px}
+.groups button{display:flex;width:100%;justify-content:space-between;gap:8px;border:0;border-top:1px solid #1b131040;padding:8px 0;min-height:44px;color:inherit;font-weight:600;font-size:15px;text-align:left}
+.groups button span{overflow-wrap:anywhere}.groups button:hover{text-decoration:underline}
+@media(max-width:1000px){.groups{grid-template-columns:1fr 1fr}}@media(max-width:480px){.groups{gap:10px}.groups section{padding:12px}.groups h2{font-size:16px}}
+</style>
+<div class="band" style="padding-block:18px 8px"><div class="in">
+  <div class="tools">
+    <p id="pick" aria-live="polite"></p>
+    <label for="find">Find an artist<input type="search" id="find" list="names" autocomplete="off"></label><datalist id="names"></datalist>
+    <label for="min"><span>Only artists with <output id="minv">15</output>+ plays</span><input type="range" id="min" min="3" max="60" value="15"></label>
+  </div>
+  <p class="note">Tap or hover over a dot for details. The dividing lines are your own middle artist, so "skipped" means more than usual for you<span id="usual"></span>. Both scales are stretched to give each group room.</p>
+  <div class="groups" id="groups"></div>
+</div></div>
+
+<style>
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}@media(max-width:800px){.nums{grid-template-columns:1fr 1fr}}
+.nums b{display:block;font:400 clamp(28px,4.4vw,44px)/1.1 "Dela Gothic One",Impact,sans-serif}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:44px 56px}
+.two p{color:var(--soft);margin:6px 0 14px}
+.bars{list-style:none;margin:0;padding:0}
+.bars li{margin:0 0 12px}
+.bars div{display:flex;justify-content:space-between;gap:14px;line-height:1.35}
+.bars span{overflow-wrap:anywhere}.bars small{color:var(--soft);font-size:14px}
+.bars b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bars i{display:block;height:12px;margin-top:4px;background:var(--c);min-width:3px}
+.more{margin:6px 10px 0 0}
+.pic{flex:none;display:grid;place-items:center;overflow:hidden;width:48px;height:48px;background:var(--c,#ffcf33);color:#1b1310;font:400 20px "Dela Gothic One",Impact,sans-serif}
+.pic.round{border-radius:50%}.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.bars li.has{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center}.bars li.has>section{display:block}
+#pick.has{display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:start}#pick .pic{width:84px;height:84px;font-size:34px}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
+</style>
+<section class="band"><div class="in nums" id="nums"></div></section>
+<main class="band" style="padding-top:8px"><div class="in two" id="lists"></div></main>
+<style>
+#fix{border-top:1px solid var(--line)}
+#fix form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0}
+#fix label{display:grid;gap:4px;font-weight:600;font-size:15px}
+#fix ul{list-style:none;padding:0;margin:0}#fix li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding:10px 0;margin:0}
+#fix li span{flex:1 1 260px}#fix h3{font-size:17px;margin:20px 0 8px}
+</style>
+<section class="band" id="fix"><div class="in">
+  <h2>See one artist under two names?</h2>
+  <p style="margin-top:8px">Artists change names, and music services spell them differently. Join them here and every chart updates. Your fixes are remembered in this browser.</p>
+  <form id="join">
+    <label for="from">This name<input type="search" id="from" list="names" autocomplete="off" required></label>
+    <label for="to">is the same artist as<input type="search" id="to" list="names" autocomplete="off" required></label>
+    <button>Join them</button><span id="joined" role="status"></span>
+  </form>
+  <div id="maybe"></div><div id="done"></div>
+</div></section>
+<footer class="band"><div class="in"><p>Not affiliated with Apple or Deezer. Your library stays in this browser tab and is gone when you close it. Only the name fixes you make are remembered, in this browser.</p></div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Math.round(n).toLocaleString();
+const pct = n => Math.round(n * 100) + '%';
+const share = n => n > 0 && n < .01 ? 'under 1%' : pct(n);
+
+/* ---------- Artist names (same rules as the notebook) ---------- */
+// Other names for the same artist. Keys must be lowercase.
+const ALIASES = {'tyler, the creator':'Tyler, the Creator','freekey zekey':'Freekey Zeekey','beyoncé knowles':'Beyoncé','bnxn fka buju':'BNXN','bxnx fka buju':'BNXN','jay z':'JAY-Z','jaÿ-z':'JAY-Z','snoop doggy dogg':'Snoop Dogg','rio da young og':'Rio da Yung OG','young sinatra':'Logic','young jeezy':'Jeezy','pharrell':'Pharrell Williams','rihanna.':'Rihanna','zacari.':'Zacari','lil yachtyy':'Lil Yachty','rilo rodriguez':'Rylo Rodriguez','buju':'BNXN','dahi':'DJ Dahi','lil boosie':'Boosie Badazz','mpa duke':'Lil Duke','ysl duke':'Lil Duke','david jolicoeur':'Trugoy the Dove','francis & the lights':'Francis and the Lights'};
+// Short names that could be anyone. Only change them when the song also credits one of these artists.
+const NEARBY = {'tommy':['Tommy Villiers','piri'],'duke':['Lil Duke','Young Thug'],'baby':['Birdman','Lil Wayne'],'melissa':['Mellissa','Boj']};
+// Single acts whose names contain a comma, "&" or "and"
+const PROTECTED = ['Tyler, the Creator','Earth, Wind & Fire','Eric B. & Rakim','Polo & Pan','Peter Bjorn and John','Mouse and Level','Young T & Bugsey','Daryl Hall & John Oates','Lil Jon & The East Side Boyz','Simon & Garfunkel','Crosby, Stills & Nash','Crosby, Stills, Nash & Young','Emerson, Lake & Palmer','Blood, Sweat & Tears','Mumford & Sons','Iron & Wine','Above & Beyond','Brooks & Dunn','Kool & The Gang','Bob Marley & The Wailers','Hootie & The Blowfish','Tom Petty & The Heartbreakers','Sly & The Family Stone','Echo & The Bunnymen','Nick Cave & The Bad Seeds','Coheed and Cambria','Angus & Julia Stone','Ike & Tina Turner','Sam & Dave','Hall & Oates','Francis & The Lights','Francis and the Lights'];
+const W = '[\\p{L}\\p{N}_]';
+let byKey, HOLD;
+const protect = names => { byKey = new Map(names.map(p => [p.toLowerCase(), p])); HOLD = new RegExp(`(?<!${W})(?:${[...byKey.values()].sort((a, b) => b.length - a.length).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?!${W})`, 'giu'); };
+protect(PROTECTED);
+const SPLIT = /,(?!\s*Jr\b)\s*|\s+&\s+|\s+and\s+(?!the\b)|\s+x\s+|\s+(?:featuring|with)\s+/;
+const FEAT = /[(\[]\s*(?:(?:feat|ft)\.\s*|(?:feat|ft|featuring|with)\s+)([^)\]]+)[)\]]|\s(?:feat\.|ft\.|featuring)\s+([^(\[]+)/gi;
+
+const splitArtists = text => {
+  const held = [];
+  text = text.replace(HOLD, m => { held.push(byKey.get(m.toLowerCase())); return `\u0000${held.length - 1}\u0000`; });
+  return text.split(SPLIT).map(p => p.trim()).filter(Boolean)
+    .map(p => p.replace(/\u0000(\d+)\u0000/g, (_, i) => held[i]))
+    .map(p => Object.hasOwn(ALIASES, p.toLowerCase()) ? ALIASES[p.toLowerCase()] : p);
+};
+const credits = (artist, name) => {
+  const out = splitArtists(artist);
+  for (const m of name.matchAll(FEAT)) out.push(...splitArtists(m[1] || m[2]));
+  const near = new Set(out.map(spell));
+  return [...new Set(out.map(a => { const n = NEARBY[a.toLowerCase()]; return n && near.has(spell(n[1])) ? n[0] : a; }))];
+};
+// Ignore capitals, accents and punctuation when matching spellings, and read "Ma$e" as "Mase"
+const spell = s => s.toLowerCase().replace(/(?<=\p{L})\$|\$(?=\p{L})/gu, 's').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '') || s;
+
+// Find bands with "&" or "and" in the name. A band's members don't turn up anywhere else in the library.
+const SOLO_THE = /^the (weeknd|kid laroi|game|alchemist|chainsmokers|notorious|neptunes|roots|internet)\b/i;
+const findBands = songs => {
+  protect(PROTECTED);
+  const seen = new Map(), credit = new Map();
+  const note = (name, where) => { const k = spell(name); (seen.get(k) || seen.set(k, new Set()).get(k)).add(where); };
+  for (const s of songs) {
+    const parts = splitArtists(s.artist); parts.forEach(p => note(p, s.artist));
+    if (parts.length > 1 && !/\s(x|with|featuring)\s/i.test(s.artist)) { const c = credit.get(s.artist) || credit.set(s.artist, {parts, n: 0, own: 0}).get(s.artist); c.n++; if (s.albumArtist === s.artist) c.own++; }
+    credits('', s.name).forEach(p => note(p, 'feat'));
+  }
+  const bands = [];
+  for (const [name, c] of credit) {
+    const alone = p => seen.get(spell(p)).size === 1, last = name.split(/\s(?:&|and)\s/i).at(-1);
+    const theBand = !name.includes(',') && /^the /i.test(last) && !SOLO_THE.test(last) && alone(c.parts.at(-1));
+    if (c.parts.every(alone) && c.n >= 2 && c.own || theBand) bands.push(name);
+  }
+  protect([...PROTECTED, ...bands]);
+  return bands;
+};
+
+/* ---------- Genres ---------- */
+const GENRES = {};
+for (const [to, from] of Object.entries({
+  'Hip-Hop/Rap':'Rap|Hip-Hop|Gangsta Rap|Alternative Rap|Hip Hop/Rap|Dirty South|Hardcore Rap|Hip Hop|Hip-hop|Trap',
+  'R&B/Soul':'Soul|R&B|Contemporary R&B|Neo-Soul','EDM':'Electronic|Electronica|Dance|House|Techno|Trance|Dubstep','Alternative':'Alt. Rock|Indie Rock|Singer/Songwriter|Punk|Grunge|Alternative & Punk|Indie','Country':'Contemporary Country|Traditional Country|Country & Folk',
+  'Rock':'Metal|Hard Rock|Classic Rock|Heavy Metal|Rock & Roll','Afrobeats':'Amapiano|Afro-fusion|African|Alte|Afro-Beat|Afro-Pop|Highlife',
+  'Latino':'Latin|Latin Urban|Reggaeton|Regional Mexican|Urbano latino|Música Mexicana','Pop':'Indie Pop|Pop/Rock','Other':'Soundtrack|New Wave|Holiday|TV Soundtrack'}))
+  for (const g of from.split('|')) GENRES[g] = to;
+// Labels that say little on their own. Use the artist's usual genre instead, if the library shows one.
+const VAGUE = new Set(['Worldwide', 'World', 'Hardcore', 'Europe', 'International', 'Unknown', 'Other', 'Unclassifiable', 'General']);
+const usualGenres = (songs, lists) => {
+  const by = new Map();
+  songs.forEach((s, i) => { if (!VAGUE.has(s.genre)) for (const a of lists[i]) { const m = by.get(spell(a)) || by.set(spell(a), new Map()).get(spell(a)), g = GENRES[s.genre] || s.genre; m.set(g, (m.get(g) || 0) + 1); } });
+  return (s, list) => {
+    if (!VAGUE.has(s.genre)) return GENRES[s.genre] || s.genre;
+    for (const a of list) { const m = by.get(spell(a)); if (m) return [...m].sort((x, y) => y[1] - x[1])[0][0]; }
+    return s.genre;
+  };
+};
+
+/* ---------- Reading the file ---------- */
+const readLibrary = text => {
+  const doc = new DOMParser().parseFromString(text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''), 'text/xml');
+  const root = doc.querySelector('plist > dict');
+  if (doc.querySelector('parsererror') || !root) throw Error("That doesn't look like a library file. Choose the Library.xml you exported from Music or iTunes.");
+  const pairs = d => { const o = {}; for (let k = d.firstElementChild; k; k = k.nextElementSibling.nextElementSibling) { o[k.textContent] = k.nextElementSibling; if (!k.nextElementSibling) break; } return o; };
+  const top = pairs(root);
+  if (!top.Tracks) throw Error("That file has no songs in it. In Music, use File, Library, Export Library.");
+  const songs = []; let left = 0;
+  for (const d of top.Tracks.children) {
+    if (d.tagName !== 'dict') continue;
+    const t = pairs(d), s = k => t[k] ? t[k].textContent : '', n = k => Number(s(k)) || 0;
+    if (!s('Name') || !s('Artist')) continue;
+    if (['Podcast', 'Movie', 'TV Show', 'Audiobook', 'iTunesU'].some(k => t[k]?.tagName === 'true') || /^(podcasts?|audiobooks?|books & spoken|voice memos?)$/i.test(s('Genre'))) { left++; continue; } // not music
+    songs.push({name: s('Name'), artist: s('Artist'), genre: s('Genre') || 'Unknown', plays: n('Play Count'), skips: n('Skip Count'), ms: n('Total Time'), last: s('Play Date UTC') ? new Date(s('Play Date UTC')) : null, added: s('Date Added') ? new Date(s('Date Added')) : null, year: n('Year'), album: s('Album'), albumArtist: s('Album Artist') || s('Artist')});
+  }
+  return {songs, left, date: top.Date ? new Date(top.Date.textContent) : new Date()};
+};
+
+/* ---------- Name fixes made by the viewer, remembered in this browser ---------- */
+let fixes = {}, ignored = [];
+try { const v = JSON.parse(localStorage.getItem('play-or-skip-names') || '{}'); fixes = v.fixes || {}; ignored = v.ignored || []; } catch {}
+const keep = () => { try { localStorage.setItem('play-or-skip-names', JSON.stringify({fixes, ignored})); } catch {} };
+const words = s => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/).filter(Boolean);
+const oneOff = (a, b) => { // same except for one added, dropped or changed letter
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  let j = 0; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return Math.max(a.length, b.length) - i - j <= 1;
+};
+// Pairs that could be one artist: nearly the same spelling, or one name inside the other with a shared collaborator
+const lookalikes = (artists, pairs) => {
+  const mates = new Map(), out = [], add = (a, b) => (mates.get(a) || mates.set(a, new Set()).get(a)).add(b);
+  pairs.forEach(p => { add(p.a, p.b); add(p.b, p.a); });
+  const first = new Map(), list = artists.filter(a => a.plays).map(a => ({a, w: words(a.name), k: spell(a.name)}));
+  const file = (k, x) => (first.get(k) || first.set(k, []).get(k)).push(x);
+  list.forEach(x => { if (x.w.length > 1) { file('w' + x.w[0], x); if (x.w.at(-1) !== x.w[0]) file('w' + x.w.at(-1), x); } if (x.k.length > 5) { file('s' + x.k.slice(0, 3), x); } });
+  const push = (x, y) => { const id = [x.k, y.k].sort().join('|'); if (!ignored.includes(id) && !out.some(o => o.id === id)) out.push(x.a.plays > y.a.plays ? {id, big: x.a, small: y.a} : {id, big: y.a, small: x.a}); };
+  for (const x of list) {
+    if (x.w.length === 1 && x.k.length > 2) for (const y of first.get('w' + x.w[0]) || []) { const m = mates.get(x.a.name), n = mates.get(y.a.name); if (m && n && !m.has(y.a.name) && [...m].some(c => n.has(c))) push(x, y); }
+    if (x.k.length > 5) for (const y of first.get('s' + x.k.slice(0, 3)) || []) if (x !== y && !/\d/.test(x.k + y.k) && oneOff(x.k, y.k) && !mates.get(x.a.name)?.has(y.a.name)) push(x, y);
+  }
+  return out.sort((a, b) => b.small.plays - a.small.plays).slice(0, 12);
+};
+
+/* ---------- The numbers ---------- */
+const score = (p, k, z = 1.96) => { // Wilson score: a good play/skip ratio, backed by enough plays
+  const n = p + k, r = p / n;
+  return (r + z*z/(2*n) - z * Math.sqrt(r*(1-r)/n + z*z/(4*n*n))) / (1 + z*z/n);
+};
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2; };
+const tally = (map, key, make) => { let v = map.get(key); if (!v) map.set(key, v = make()); return v; };
+
+const analyze = ({songs, date}) => {
+  const bands = findBands(songs), lists = songs.map(s => credits(s.artist, s.name)), counts = new Map(), genreOf = usualGenres(songs, lists);
+  lists.flat().forEach(a => counts.set(a, (counts.get(a) || 0) + 1));
+  const best = new Map();
+  [...counts].sort((a, b) => b[1] - a[1]).forEach(([a]) => { if (!best.has(spell(a))) best.set(spell(a), a); });
+  Object.values(ALIASES).forEach(a => best.set(spell(a), a));
+  // Fixes the viewer made. Follow chains, so A to B to C ends at C.
+  for (const from of Object.keys(fixes)) { let to = from, n = 0; while (fixes[spell(to)] && n++ < 20) to = fixes[spell(to)]; best.set(from, best.get(spell(to)) || to); }
+
+  const artists = new Map(), pairs = new Map(), titles = new Map(), genres = new Map(), main = new Map(), decades = new Map(), albums = new Map(), repeat = [];
+  let total = 0;
+  songs.forEach((s, i) => {
+    const time = s.ms * s.plays, who = [...new Set(lists[i].map(a => best.get(spell(a))))];
+    total += time;
+    for (const a of who) {
+      const v = tally(artists, a, () => ({name: a, plays: 0, skips: 0, time: 0, songs: new Map()}));
+      v.plays += s.plays; v.skips += s.skips; v.time += time;
+      const t = tally(v.songs, s.name, () => ({name: s.name, plays: 0, skips: 0})); t.plays += s.plays; t.skips += s.skips;
+    }
+    const sorted = [...who].sort();
+    sorted.forEach((a, x) => sorted.slice(x + 1).forEach(b => { tally(pairs, a + '\u0000' + b, () => ({a, b, plays: 0})).plays += s.plays; }));
+    const t = tally(titles, s.artist + '\u0000' + s.name, () => ({name: s.name, artist: s.artist, plays: 0, skips: 0})); t.plays += s.plays; t.skips += s.skips;
+    const g = genreOf(s, lists[i]); genres.set(g, (genres.get(g) || 0) + time);
+    main.set(s.artist, (main.get(s.artist) || 0) + time);
+    if (s.year) { const y = Math.floor(s.year / 10) * 10; decades.set(y, (decades.get(y) || 0) + time); }
+    if (s.album) { const by = splitArtists(s.albumArtist)[0] || s.artist, who = best.get(spell(by)) || by, v = tally(albums, spell(who) + '\u0000' + s.album, () => ({name: s.album, artist: who, tracks: 0, plays: 0})); v.tracks++; v.plays += s.plays; }
+    const months = s.added ? Math.floor((date - s.added) / 864e5) / 30.44 : 0;
+    if (months >= 3 && s.plays >= 10) repeat.push({name: s.name, artist: s.artist, plays: s.plays, rate: s.plays / months});
+  });
+  for (const v of artists.values()) {
+    v.rate = v.plays + v.skips ? v.skips / (v.plays + v.skips) : 0;
+    v.best = [...v.songs.values()].filter(t => t.plays).sort((x, y) => score(y.plays, y.skips) - score(x.plays, x.skips) || y.plays - x.plays);
+    v.top = v.best[0];
+  }
+  let half = 0, run = 0;
+  for (const t of [...main.values()].sort((a, b) => b - a)) { if (run >= total / 2) break; run += t; half++; }
+  const year = 365 * 864e5;
+  return {
+    bands, artists: [...artists.values()], half, total, count: songs.length, credits: main.size,
+    pairs: [...pairs.values()].filter(p => p.plays).sort((x, y) => y.plays - x.plays),
+    skipped: [...titles.values()].filter(t => t.plays + t.skips >= 10 && t.skips).map(t => ({...t, rate: t.skips / (t.plays + t.skips)})).sort((x, y) => y.rate - x.rate || y.skips - x.skips),
+    forgotten: songs.filter(s => s.plays >= 30 && s.last && date - s.last >= year + 864e5).sort((x, y) => y.plays - x.plays),
+    repeat: repeat.sort((x, y) => y.rate - x.rate),
+    albums: [...albums.values()].filter(a => a.tracks >= 5 && a.plays).map(a => ({...a, each: a.plays / a.tracks})).sort((x, y) => y.each - x.each),
+    decades: [...decades].map(([y, time]) => ({name: y + 's', time})).filter(d => d.time).sort((x, y) => y.name.localeCompare(x.name)),
+    genres: [...genres].map(([name, time]) => ({name, time})).sort((x, y) => y.time - x.time),
+  };
+};
+
+/* ---------- Sample data (invented) ---------- */
+const sampleLibrary = () => {
+  let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, of = a => a[Math.floor(r() * a.length)];
+  const A = ['Velvet','Paper','Neon','Lazy','Copper','Midnight','Plastic','Golden','Static','Hollow','Sugar','Concrete','Electric','Quiet'], B = ['Pelicans','Parade','Motel','Satellites','Orchard','Kid','Avenue','Tigers','Radio','Weather'];
+  const C = ['Porch Light','Slow Elevator','Two Left Shoes','Parking Lot','Honey Tax','Wrong Bus','Cold Pizza','Sunroof','Voicemail','Late Checkout','Big Umbrella','Cul-de-sac','Tan Lines','Rearview','Extra Cheese','Night Shift'];
+  const G = ['Hip-Hop/Rap','Pop','Alternative','R&B/Soul','EDM','Country','Rock'], date = new Date(2026, 11, 1), songs = [];
+  const names = A.flatMap((a, i) => B.filter((_, j) => (i * 3 + j * 7) % 5 < 4).map(b => `${a} ${b}`)).sort(() => r() - .5).slice(0, 96);
+  names.forEach((artist, i) => {
+    const love = Math.pow(1 - i / 96, 2.6), dislike = .06 + r() * .34, genre = of(G), n = 2 + Math.round(love * 26 + r() * 4);
+    for (let k = 0; k < n; k++) {
+      const starts = 3 + Math.round(r() * r() * (20 + love * 60)), skips = Math.round(starts * Math.min(.85, dislike * (.3 + r() * 1.5))), guest = r() < .22 ? names[Math.floor(r() * r() * 40)] : '';
+      songs.push({name: C[(k * 5 + i) % 16] + (k > 15 ? ' (Reprise)' : '') + (guest && guest !== artist ? ` (feat. ${guest})` : ''), artist, genre, plays: starts - skips, skips, ms: 150000 + r() * 110000, last: new Date(date - r() * r() * 900 * 864e5), added: new Date(date - (100 + r() * 1700) * 864e5), year: 2026 - Math.floor(r() * r() * 45), album: `${C[(i + Math.floor(k / 8)) % 16]} LP`, albumArtist: artist});
+    }
+  });
+  return {songs, date};
+};
+
+/* ---------- Quadrant chart ---------- */
+const svg = $('plot'), pen = document.createElement('canvas').getContext('2d'), DARK = '#1b1310';
+const QUADS = [['Ignored & skipped','#ff6a45'],['Popular but skipped','#ff9dbb'],['Slow burners','#8fd0ff'],['Favorites','#ffcf33']];
+const TITLE = '"Dela Gothic One",Impact,sans-serif', BODY = 'Figtree,system-ui,sans-serif';
+let data, plotted = {dots: []}, sel = null, min = 15, own = false;
+const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+
+// Sort artists into the four groups around the middle artist
+const group = () => {
+  const list = data.artists.filter(a => a.plays >= min);
+  if (list.length < 4) return null;
+  const mx = median(list.map(a => a.plays)), rates = list.map(a => a.rate), some = rates.filter(Boolean);
+  // With few skips the middle can be 0%. Then any skipping at all counts as "skipped".
+  const my = median(rates) || (some.length ? Math.min(...some) : .1);
+  const sets = [[], [], [], []];
+  list.forEach(a => sets[(a.rate >= my ? 0 : 2) + (a.plays >= mx ? 1 : 0)].push(a));
+  sets.forEach(q => q.sort((a, b) => b.plays - a.plays));
+  return {list, mx, my, sets};
+};
+
+const layout = (g, w, h, scale = 1) => {
+  const {list, mx, my} = g, small = w < 620, pad = 26 * scale, foot = 30 * scale, L = Math.log, fs = (small ? 13 : 14) * scale, tick = 13 * scale;
+  const hi = Math.max(...list.map(a => a.plays)), top = Math.max(...list.map(a => a.rate), my + .01);
+  const cx = w * .36, cy = h * .54, lo = L(min), m = Math.max(L(mx), lo + .001), H = Math.max(L(hi), m + .001);
+  const X = p => L(p) < m ? pad + (L(p) - lo) / (m - lo) * (cx - pad) : cx + (L(p) - m) / (H - m) * (w - 58 * scale - cx);
+  const Y = r => r >= my ? cy - (r - my) / (top - my) * (cy - 62 * scale) : cy + (my - r) / my * (h - foot - 44 * scale - cy);
+  const dots = list.map(a => ({a, x: X(a.plays), y: Y(a.rate), r: (small ? .7 : 1) * scale * (3 + 5 * (L(a.plays) - lo) / (H - lo)), far: Math.hypot((L(a.plays) - m) / (H - lo), (a.rate - my) / top)}));
+  const rects = [[0,0,cx,cy],[cx,0,w-cx,cy],[0,cy,cx,h-cy],[cx,cy,w-cx,h-cy]].map((b, i) => [...b, QUADS[i][1]]);
+  const texts = [], lines = [], boxes = [], marks = dots.map(d => [d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r]);
+  const put = (t, x, y, size, weight = 400, align = 'start', face = BODY, dot) => texts.push({t, x, y, size, weight, align, face, dot});
+  const hit = (b, l) => l.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+  const qs = (small ? 14 : 22) * scale, g8 = 14 * scale;
+  pen.font = `400 ${qs}px ${TITLE}`;
+  QUADS.forEach((q, i) => {
+    const x = i % 2 ? cx + g8 : g8, y = i < 2 ? 32 * scale : h - foot - 8 * scale, room = (i % 2 ? w - cx - 70 * scale : cx) - g8 * 1.6, full = pen.measureText(q[0]).width;
+    put(q[0], x, y, Math.min(qs, qs * room / full), 400, 'start', TITLE);
+    boxes.push([x - 4, y - qs, x + Math.min(full, room) + 6, y + 8 * scale]);
+  });
+  let lastX = -99;
+  for (const t of [3,5,10,15,20,30,50,100,200,500,1000,2000,5000,10000]) if (t >= min && t <= hi && X(t) - lastX > 46 * scale && X(t) < w - 70 * scale) { lastX = X(t); put(t.toLocaleString(), lastX, h - 9 * scale, tick, 400, 'middle'); }
+  put('plays', w - 10 * scale, h - 9 * scale, tick, 700, 'end');
+  const used = [];
+  for (const f of [0,.1,.2,.3,.4,.5,.6,.7,.8,.9]) { const y = Y(f); if (f <= top && y > 50 * scale && y < h - 60 * scale && !used.some(s => Math.abs(s - y) < 24 * scale)) { used.push(y); put(pct(f), w - 8 * scale, y + 4 * scale, tick, 400, 'end'); boxes.push([w - 40 * scale, y - 9 * scale, w, y + 9 * scale]); } }
+  put(small ? 'skips' : 'skip rate', w - 10 * scale, 30 * scale, tick, 700, 'end');
+  boxes.push([w - 74 * scale, 12 * scale, w, 36 * scale]);
+  // The most played artists pick a label spot first, and may use one further away with a line
+  pen.font = `600 ${fs}px ${BODY}`;
+  const f = headline(), named = f ? [f.love, f.skip?.name ? f.skip : null] : [], room = w / scale, lead = d => named.includes(d.a);
+  const big = new Set([...dots].sort((a, b) => lead(b) - lead(a) || b.a.plays - a.a.plays).slice(0, small ? 6 : room < 1000 ? 10 : 20));
+  for (const d of [...dots].sort((a, b) => big.has(b) - big.has(a) || (big.has(a) ? lead(b) - lead(a) || b.a.plays - a.a.plays : b.far - a.far))) {
+    const t = clip(d.a.name, small ? 16 : 26), wd = pen.measureText(t).width, mid = d.x - wd / 2;
+    const spots = [[mid, d.y - d.r - 5 * scale], [mid, d.y + d.r + fs], [d.x + d.r + 4 * scale, d.y + 4 * scale], [d.x - d.r - 4 * scale - wd, d.y + 4 * scale]];
+    if (big.has(d)) for (let k = 20; k < (room < 1000 ? 60 : 110); k += 8) for (const j of [0, -24, 24, -48]) spots.push([mid + j * scale, d.y - d.r - k * scale], [mid + j * scale, d.y + d.r + (k + 8) * scale]);
+    for (const [n, [x, y]] of spots.entries()) {
+      const b = [x - 3 * scale, y - fs, x + wd + 3 * scale, y + 4 * scale];
+      if (b[0] < 4 || b[2] > w - 4 || b[1] < 4 || b[3] > h - foot + 4 || hit(b, boxes) || hit(b, marks)) continue;
+      if (n > 3) {
+        const ex = x + wd / 2, ey = y < d.y ? y + 4 * scale : y - fs + 1, path = [];
+        for (let q = 0; q <= 1; q += .1) { const px = d.x + (ex - d.x) * q, py = d.y + (ey - d.y) * q; path.push([px - 1, py - 1, px + 1, py + 1]); }
+        if (path.some(p => hit(p, boxes))) continue; // never run a line through a name
+        path.slice(2).forEach(p => boxes.push(p)); lines.push([d.x, d.y, ex, ey]);
+      }
+      boxes.push(b); put(t, x, y, fs, 600, 'start', BODY, d); break;
+    }
+  }
+  return {w, h, scale, rects, lines, dots, texts};
+};
+
+const draw = () => {
+  if (!data) return;
+  const w = svg.clientWidth, h = Math.round(Math.min(740, Math.max(500, w * .56))), g = group();
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.style.height = h + 'px';
+  groups(g);
+  if (!g) { plotted = {dots: []}; svg.innerHTML = `<rect width="${w}" height="${h}" fill="#ffcf33"/><text x="${w/2}" y="${h/2}" text-anchor="middle" font-size="17" font-weight="700">${min > 3 ? 'Not enough artists. Lower the play minimum.' : 'Not enough played artists for this chart.'}</text>`; return; }
+  const p = plotted = layout(g, w, h);
+  svg.innerHTML = p.rects.map(b => `<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="${b[4]}"/>`).join('')
+    + p.lines.map(l => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${DARK}" stroke-opacity=".6"/>`).join('')
+    + p.dots.map(d => `<circle cx="${d.x}" cy="${d.y}" r="${d.r}" fill="${DARK}" fill-opacity=".72"/>`).join('')
+    + p.texts.map(t => `<text x="${t.x}" y="${t.y}" font-size="${t.size}" font-weight="${t.weight}" text-anchor="${t.align}"${t.face === TITLE ? ' class="q"' : ''}>${esc(t.t)}</text>`).join('') + '<g id="ring"></g>';
+  ring();
+};
+// Ring around the chosen artist. The name tag only shows while pointing, so it never hides neighbors for long.
+const ring = tag => {
+  const g = $('ring'), d = plotted.dots.find(d => d.a === sel); if (!g) return;
+  if (!d) { g.innerHTML = ''; return; }
+  let out = `<circle cx="${d.x}" cy="${d.y}" r="${d.r + 3}" fill="${DARK}" stroke="#fff" stroke-width="3"/>`;
+  if (tag) {
+    pen.font = `700 16px ${BODY}`;
+    const t = clip(d.a.name, 30), wd = pen.measureText(t).width + 20, x = Math.max(6, Math.min(plotted.w - wd - 6, d.x - wd/2)), y = d.y > 80 ? d.y - d.r - 44 : d.y + d.r + 12;
+    out += `<rect x="${x}" y="${y}" width="${wd}" height="32" fill="${DARK}"/><text x="${x+10}" y="${y+21}" font-size="16" font-weight="700" style="fill:#fff">${esc(t)}</text>`;
+  }
+  g.innerHTML = out;
+};
+const hours = ms => { const h = ms / 36e5; return h >= 10 ? fmt(h) + ' h' : h >= 1 ? h.toFixed(1) + ' h' : Math.round(ms / 6e4) + ' min'; };
+let pickTimer;
+const show = (a, tag) => {
+  sel = a; ring(tag);
+  if (!a) { $('pick').textContent = ''; return; }
+  const low = a.plays < min ? ' Below your play minimum, so not on the chart.' : '';
+  $('pick').className = pics ? 'has' : '';
+  $('pick').innerHTML = `${pics ? spot('artist', a.name) : ''}<span><b>${esc(a.name)}</b><br>${fmt(a.plays)} plays, skipped ${pct(a.rate)} of the time, ${hours(a.time)} of listening.${a.best.length ? ` Best songs for you: ${a.best.slice(0, 3).map(t => esc(t.name)).join('; ')}.` : ''}${low}</span>`;
+  clearTimeout(pickTimer); pickTimer = setTimeout(() => fill($('pick')), tag ? 450 : 0); // wait, so sweeping across dots doesn't look up everyone
+};
+const near = e => {
+  const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let found = null, dist = 26;
+  for (const d of plotted.dots) { const q = Math.hypot(d.x - x, d.y - y); if (q < dist) { dist = q; found = d; } }
+  if (found) show(found.a, true); else ring();
+};
+svg.addEventListener('pointermove', near); svg.addEventListener('click', near); svg.addEventListener('pointerleave', () => ring());
+
+/* ---------- The four groups as lists ---------- */
+const groups = g => {
+  $('usual').textContent = g ? ` (about ${pct(g.my)} of the time)` : '';
+  $('groups').innerHTML = !g ? '' : [3, 1, 2, 0].map(i => {
+    const set = g.sets[i], often = i % 2 ? `Played ${fmt(Math.ceil(g.mx))} times or more` : `Played fewer than ${fmt(Math.ceil(g.mx))} times`;
+    return `<section style="--c:${QUADS[i][1]}"><h2>${esc(QUADS[i][0])}</h2><p>${often}, skipped ${i < 2 ? 'more' : 'less'} than usual for you. ${fmt(set.length)} ${set.length === 1 ? 'artist' : 'artists'}.</p>${set.slice(0, 6).map(a => `<button type="button" data-a="${esc(a.name)}"><span>${esc(a.name)}</span>${pct(a.rate)}</button>`).join('')}</section>`;
+  }).join('');
+};
+$('groups').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { show(data.artists.find(a => a.name === b.dataset.a), true); svg.scrollIntoView({block: 'nearest'}); } });
+
+/* ---------- Headline ---------- */
+const headline = () => {
+  const g = group(); if (!g) return null;
+  const love = g.sets[3][0], often = g.sets[1].slice(0, Math.max(5, Math.ceil(g.sets[1].length / 4))), skip = often.length && [...often].sort((a, b) => b.rate - a.rate)[0];
+  return love && skip && skip.rate >= .05 ? {love, skip} : love ? {love} : null;
+};
+const title = () => {
+  const f = own && headline();
+  $('title').textContent = !own ? 'Which artists do you love, and which do you just skip?' : !f ? "Here's how you listen." : f.skip ? `You love ${f.love.name}. You keep skipping ${f.skip.name}.` : `You love ${f.love.name}.`;
+  $('lede').textContent = !own ? "Drop in your Apple Music library file to find out. The file is read inside this page and never uploaded." : !f ? 'Your numbers are below.' : `You let ${f.love.name} play ${pct(1 - f.love.rate)} of the time over ${fmt(f.love.plays)} plays.${f.skip ? ` You still play ${f.skip.name} a lot, but skip ${pct(f.skip.rate)} of the time.` : ''}`;
+};
+
+/* ---------- Picture to save ---------- */
+const picture = () => {
+  const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), g = group();
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = DARK;
+  const wrap = (t, size, y, face, max, weight = 400) => {
+    let rows; for (; ; size -= 3) { x.font = `${weight} ${size}px ${face}`; rows = ['']; for (const w of t.split(' ')) { const n = (rows.at(-1) + ' ' + w).trim(); x.measureText(n).width > W - 100 && rows.at(-1) ? rows.push(w) : rows[rows.length - 1] = n; } if (size < 24 || rows.length <= max && rows.every(r => x.measureText(r).width <= W - 100)) break; }
+    rows.forEach((r, i) => x.fillText(r, 50, y + size + i * size * 1.12)); return y + rows.length * size * 1.12;
+  };
+  wrap(own ? $('title').textContent : 'Sample results, with made-up artists', 58, 44, TITLE, 3);
+  const top = 268, hh = 720;
+  if (g) {
+    const p = layout(g, W, hh, 1.45); x.save(); x.translate(0, top);
+    p.rects.forEach(b => { x.fillStyle = b[4]; x.fillRect(b[0], b[1], b[2], b[3]); });
+    x.strokeStyle = x.fillStyle = DARK; x.lineWidth = 1.5;
+    p.lines.forEach(l => { x.beginPath(); x.moveTo(l[0], l[1]); x.lineTo(l[2], l[3]); x.stroke(); });
+    x.globalAlpha = .72; p.dots.forEach(d => { x.beginPath(); x.arc(d.x, d.y, d.r, 0, 7); x.fill(); }); x.globalAlpha = 1;
+    p.texts.forEach(t => { x.font = `${t.weight} ${t.size}px ${t.face}`; x.textAlign = t.align === 'middle' ? 'center' : t.align; x.fillText(t.t, t.x, t.y); });
+    x.restore();
+  }
+  x.fillStyle = DARK; x.textAlign = 'start';
+  x.font = `400 30px ${TITLE}`; x.fillText('Top artists', 50, 1046);
+  const five = [...data.artists].sort((a, b) => b.time - a.time).slice(0, 5);
+  five.forEach((a, i) => { const y = 1092 + i * 40; x.font = `600 27px ${BODY}`; x.textAlign = 'start'; x.fillText(clip(a.name, 28), 50, y); x.fillStyle = '#ff6a45'; x.fillRect(470, y - 20, 420 * a.time / (five[0].time || 1), 22); x.fillStyle = DARK; x.textAlign = 'end'; x.fillText(hours(a.time), W - 50, y); });
+  x.textAlign = 'start'; x.font = `600 23px ${BODY}`; x.fillText(`Play or Skip: ${fmt(data.total / 36e5)} hours, ${fmt(data.count)} songs, ${fmt(data.artists.length)} artists`, 50, H - 32);
+  return new Promise(done => c.toBlob(done, 'image/png'));
+};
+let saver = null; // inside Claude the page saves through its own dialog; on a normal website, a plain download
+if (window.claude?.use) { $('card').hidden = true; window.claude.use('downloads').then(d => { if (d) { saver = d; $('card').hidden = false; } }).catch(() => {}); }
+$('card').addEventListener('click', async () => {
+  const b = $('card'), was = b.textContent;
+  try {
+    const blob = await picture();
+    if (saver) await saver.save({filename: 'play-or-skip.png', data: blob});
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'play-or-skip.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    b.textContent = 'Saved';
+  } catch { b.textContent = 'Not saved'; }
+  setTimeout(() => b.textContent = was, 1800);
+});
+
+/* ---------- Pictures from Deezer, only after the viewer turns them on ---------- */
+// Deezer answers with a script. It runs in a sealed-off frame, so it can never reach the library on this page.
+let pics = false, frame = null, asks = 0, misses = 0;
+const cache = new Map(), waiting = new Map(), line = [];
+const FRAME = `<script>
+let n = 0;
+addEventListener('message', e => {
+  const {id, url} = e.data, cb = 'cb' + n++, s = document.createElement('script');
+  const end = d => { parent.postMessage({id, d}, '*'); delete window[cb]; s.remove(); };
+  window[cb] = d => end(JSON.parse(JSON.stringify(d && d.data || [])));
+  s.onerror = () => end(null);
+  s.src = url + '&output=jsonp&callback=' + cb;
+  document.body.append(s);
+});
+parent.postMessage({ready: 1}, '*');
+<\/script>`;
+addEventListener('message', e => {
+  if (!frame || e.source !== frame.contentWindow) return;
+  if (e.data.ready) { frame.ready = true; return; }
+  const w = waiting.get(e.data.id); if (w) { waiting.delete(e.data.id); w(Array.isArray(e.data.d) ? e.data.d : null); }
+});
+const ask = url => new Promise(done => { line.push({url, done}); });
+setInterval(() => { // about 7 a second, under Deezer's limit
+  if (!frame?.ready || !line.length) return;
+  const {url, done} = line.shift(), id = ++asks;
+  waiting.set(id, done); setTimeout(() => { if (waiting.delete(id)) done(null); }, 9000);
+  frame.contentWindow.postMessage({id, url}, '*');
+}, 140);
+const safe = u => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.endsWith('.dzcdn.net') && !x.pathname.includes('//') ? x.href : ''; } catch { return ''; } };
+const plain = t => spell(t.replace(/\s*[(\[][^)\]]*[)\]]/g, '')); // album name without "(Deluxe)" and the like
+const lookup = (kind, name, artist) => {
+  const key = kind + '\u0000' + spell(name) + '\u0000' + spell(artist || '');
+  if (!cache.has(key)) cache.set(key, ask(`https://api.deezer.com/search/${kind}?limit=15&q=${encodeURIComponent(kind === 'artist' ? name : `artist:"${artist}" album:"${name.replace(/\s*[(\[][^)\]]*[)\]]/g, '')}"`)}`).then(list => {
+    if (!list) { cache.delete(key); misses++; if (misses === 4) $('picnote').textContent = "Deezer isn't answering right now, so some pictures are missing. Turn pictures off and on to try again."; return ''; }
+    // Only an exact name counts. If two artists share it, take the one with more fans.
+    const hits = kind === 'artist' ? list.filter(x => spell(String(x.name)) === spell(name)).sort((a, b) => b.nb_fan - a.nb_fan)
+      : list.filter(x => plain(String(x.title)) === plain(name) && spell(String(x.artist?.name || '')) === spell(artist)).sort((a, b) => (spell(String(b.title)) === spell(name)) - (spell(String(a.title)) === spell(name)));
+    return hits.length ? safe(kind === 'artist' ? hits[0].picture_medium : hits[0].cover_medium) : '';
+  }));
+  return cache.get(key);
+};
+const spot = (kind, name, artist) => `<span class="pic${kind === 'artist' ? ' round' : ''}" aria-hidden="true" data-kind="${kind}" data-name="${esc(name)}" data-artist="${esc(artist || '')}">${esc([...name.replace(/^[^\p{L}\p{N}]+/u, '') || name][0].toUpperCase())}</span>`;
+const fill = root => {
+  if (!pics) return;
+  root.querySelectorAll('.pic:not([data-asked])').forEach(async p => {
+    p.dataset.asked = 1;
+    const url = await lookup(p.dataset.kind, p.dataset.name, p.dataset.artist); if (!url || !pics || !p.isConnected) return;
+    const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.onload = () => p.replaceChildren(img); img.src = url;
+  });
+};
+const setPics = on => {
+  pics = on; misses = 0; $('pics').setAttribute('aria-pressed', on); $('pics').textContent = on ? 'Hide pictures' : 'Show pictures';
+  $('picnote').innerHTML = on ? 'Pictures from <a href="https://www.deezer.com" style="color:inherit">Deezer</a>. A colored initial means there was no exact match.' : "Adds artist photos and album covers from Deezer. This sends the names of the artists and albums you're looking at to Deezer, but not your file or your play counts.";
+  if (on && !frame) { frame = document.createElement('iframe'); frame.setAttribute('sandbox', 'allow-scripts'); frame.hidden = true; frame.title = ''; frame.srcdoc = FRAME; document.body.append(frame); }
+  if (!on) { line.length = 0; cache.clear(); }
+  lists(); show(sel);
+};
+$('pics').addEventListener('click', () => setPics(!pics));
+if (window.claude) { $('pics').hidden = true; $('picnote').textContent = "Artist photos and album covers work on the web version of this page. They can't load inside Claude."; }
+
+/* ---------- Lists ---------- */
+const open = new Set();
+// What each copy button copies: one per line, best first
+const copies = () => { const song = s => `${s.name} - ${s.artist}`; return {
+  repeat: ['songs', data.repeat.map(song)], forgotten: ['songs', data.forgotten.map(song)], skipped: ['songs', data.skipped.map(song)],
+  albums: ['albums', data.albums.map(song)], artists: ['artists', [...data.artists].filter(a => a.time).sort((a, b) => b.time - a.time).map(a => a.name)], pairs: ['duos', data.pairs.map(p => `${p.a} + ${p.b}`)] }; };
+const copyLabel = id => { const [what, all] = copies()[id], n = id === 'forgotten' ? all.length : Math.min(50, all.length); return `Copy ${n < all.length ? 'top' : 'all'} ${n} ${what}`; };
+const lists = () => {
+  const month = d => d.toLocaleDateString(undefined, {month: 'short', year: 'numeric'});
+  const L = [
+    ['artists', 'Top artists', 'By listening time, including songs they are featured on.', 'red', [...data.artists].sort((a, b) => b.time - a.time).filter(a => a.time).map(a => [a.name, '', a.time, hours(a.time), ['artist', a.name]])],
+    ['albums', 'Albums you play the most', 'Average plays per song, for albums with 5 or more songs in the library.', 'yel', data.albums.map(a => [a.name, a.artist, a.each, a.each.toFixed(1) + ' plays', ['album', a.name, a.artist]])],
+    ['repeat', 'On repeat', 'Plays per month since you added the song. This is where newer favorites show up.', 'pink', data.repeat.map(s => [s.name, s.artist, s.rate, s.rate.toFixed(1) + ' a month'])],
+    ['forgotten', 'Forgotten favorites', '30 or more plays, but none in over a year.', 'blue', data.forgotten.map(s => [s.name, `${s.artist}, last played ${month(s.last)}`, s.plays, fmt(s.plays) + ' plays'])],
+    ['skipped', "Songs you can't get through", 'Skipped most often, out of songs started 10 or more times.', 'red', data.skipped.map(s => [s.name, s.artist, s.rate, `${pct(s.rate)} skipped`])],
+    ['pairs', 'Best duos', 'Plays of songs that credit both artists. Some labels and groups count as artists.', 'yel', data.pairs.map(p => [`${p.a} + ${p.b}`, '', p.plays, fmt(p.plays) + (p.plays === 1 ? ' play' : ' plays')])],
+    ['genres', 'Genres', 'By listening time. Similar genres are grouped.', 'pink', data.genres.filter(g => g.time).map(g => [g.name, '', g.time, `${hours(g.time)}, ${share(g.time / data.total)}`])],
+    ['decades', 'Decades', 'By listening time and release year. Remasters may count as newer.', 'blue', data.decades.map(d => [d.name, '', d.time, `${hours(d.time)}, ${share(d.time / data.total)}`])],
+  ];
+  $('lists').innerHTML = L.map(([id, title, sub, c, rows]) => {
+    const max = Math.max(...rows.map(r => r[2])), shown = rows.slice(0, open.has(id) ? 30 : 10);
+    return `<section><h2>${esc(title)}</h2><p>${esc(sub)}</p>${rows.length ? `<ol class="bars" style="--c:var(--${c})">${shown.map(r => `<li${pics && r[4] ? ' class="has"' : ''}>${pics && r[4] ? spot(...r[4]) + '<section>' : ''}<div><span>${esc(r[0])}${r[1] ? `<br><small>${esc(r[1])}</small>` : ''}</span><b>${esc(r[3])}</b></div><i style="width:${Math.max(1, r[2]/max*100)}%"></i>${pics && r[4] ? '</section>' : ''}</li>`).join('')}</ol>` : '<p>Nothing here yet for this library.</p>'}${rows.length > 10 ? `<button class="more" type="button" data-id="${id}">${open.has(id) ? 'Show 10' : `Show ${Math.min(30, rows.length)}`}</button>` : ''}${copies()[id] && rows.length ? `<button class="more" type="button" data-copy="${id}">${copyLabel(id)}</button>` : ''}</section>`;
+  }).join('');
+  fill($('lists'));
+};
+$('lists').addEventListener('click', async e => {
+  const id = e.target.dataset.copy; if (!id) return;
+  const b = e.target, text = copies()[id][1].slice(0, id === 'forgotten' ? undefined : 50);
+  try { await navigator.clipboard.writeText(text.join('\n')); b.textContent = `Copied ${text.length}`; } catch { b.textContent = "Couldn't copy"; }
+  setTimeout(() => b.textContent = copyLabel(id), 1800);
+});
+$('lists').addEventListener('click', e => { const id = e.target.dataset.id; if (!id) return; open.has(id) ? open.delete(id) : open.add(id); lists(); document.querySelector(`[data-id="${id}"]`)?.focus({preventScroll: true}); });
+
+/* ---------- Name fixes on the page ---------- */
+let library = null;
+const fixUI = () => {
+  const L = lookalikes(data.artists, data.pairs), D = Object.entries(fixes);
+  $('maybe').innerHTML = L.length ? `<h3>Could these be the same?</h3><ul>${L.map((p, i) => `<li><span><b>${esc(p.small.name)}</b> (${fmt(p.small.plays)} plays) and <b>${esc(p.big.name)}</b> (${fmt(p.big.plays)} plays)</span><button type="button" data-yes="${i}">Same artist</button><button type="button" data-no="${i}">Different</button></li>`).join('')}</ul>` : '';
+  $('maybe').pairs = L;
+  $('done').innerHTML = D.length ? `<h3>Names you joined</h3><ul>${D.map(([k, to]) => `<li><span>${esc(fixNames[k] || k)} counts as <b>${esc(to)}</b></span><button type="button" data-undo="${esc(k)}">Undo</button></li>`).join('')}</ul>` : '';
+};
+let fixNames = {};
+const refresh = () => {
+  keep(); const was = sel?.name, at = min, wide = [...open]; load(library); wide.forEach(x => open.add(x)); lists(); setMin(at); draw(); title();
+  const a = data.artists.find(a => a.name === was); if (a) show(a);
+};
+const joinNames = (from, to) => { const k = spell(from); if (k === spell(to)) return false; fixes[k] = to; fixNames[k] = from; if (fixes[spell(to)] && spell(fixes[spell(to)]) === k) delete fixes[spell(to)]; refresh(); return true; };
+$('join').addEventListener('submit', e => {
+  e.preventDefault();
+  const find = v => data.artists.find(a => spell(a.name) === spell(v)), a = find($('from').value), b = find($('to').value);
+  const msg = !a || !b ? `${esc(!a ? $('from').value : $('to').value)} isn't in this library. Pick a name from the list.` : a === b ? 'Those are already the same artist.' : '';
+  if (msg) { $('joined').innerHTML = msg; return; }
+  joinNames(a.name, b.name); $('from').value = $('to').value = ''; $('joined').textContent = `Done. ${a.name} now counts as ${b.name}.`;
+});
+$('fix').addEventListener('click', e => {
+  const d = e.target.dataset, L = $('maybe').pairs || [];
+  if (d.yes) { const p = L[d.yes]; joinNames(p.small.name, p.big.name); }
+  else if (d.no) { ignored.push(L[d.no].id); keep(); fixUI(); }
+  else if (d.undo) { delete fixes[d.undo]; refresh(); }
+});
+
+/* ---------- Loading ---------- */
+const setMin = v => { min = +v; $('min').value = v; $('minv').textContent = v; };
+const load = lib => {
+  library = lib; data = analyze(lib); sel = null;  open.clear(); $('find').value = '';
+  setMin(data.artists.filter(a => a.plays >= 15).length >= 20 ? 15 : 3);
+  $('names').innerHTML = [...data.artists].sort((a, b) => b.plays - a.plays).slice(0, 1500).map(a => `<option value="${esc(a.name)}">`).join('');
+  $('nums').innerHTML = [[fmt(data.total/36e5), 'hours listened'], [fmt(data.count), 'songs in the library'], [fmt(data.artists.length), 'different artists'], [fmt(data.half), data.half === 1 ? 'artist makes up half of the listening' : 'artists make up half of the listening']].map(n => `<div><b>${n[0]}</b>${n[1]}</div>`).join('');
+  $('picbar').hidden = !own; if (!own && pics) setPics(false);
+  draw(); lists(); title(); fixUI();
+  show([...data.artists].filter(a => a.plays >= min).sort((a, b) => b.plays - a.plays)[0] || null);
+};
+const say = (t, bad) => { $('status').textContent = t; $('status').className = bad ? 'bad' : ''; };
+const take = async file => {
+  if (!file) return;
+  say('Reading your library…');
+  await new Promise(r => setTimeout(r, 40));
+  try {
+    const lib = readLibrary(await file.text());
+    if (!lib.songs.some(s => s.plays)) throw Error('That library has no music with play counts, so there is nothing to chart.');
+    own = true; load(lib); $('sample').hidden = false; $('how').open = false;
+    say(`Showing your library: ${fmt(lib.songs.length)} songs, exported ${lib.date.toLocaleDateString()}.${lib.left ? ` Left out ${fmt(lib.left)} podcasts, shows, movies or audiobooks.` : ''}${lib.songs.some(s => s.skips) ? '' : ' This library has no skips recorded, so nothing shows as skipped.'}`);
+  } catch (err) { say(`${err.message || 'That file could not be read.'} Still showing ${own ? 'your last library' : 'the sample data'}.`, true); }
+};
+$('file').addEventListener('change', e => { take(e.target.files[0]); e.target.value = ''; });
+$('sample').addEventListener('click', () => { own = false; load(sampleLibrary()); $('sample').hidden = true; say('Showing sample data, with made-up artists and songs.'); });
+$('min').addEventListener('input', e => { setMin(e.target.value); draw(); title(); if (sel) show(sel); });
+$('find').addEventListener('input', e => { const k = spell(e.target.value), a = k && data.artists.find(a => spell(a.name) === k); if (a) show(a, true); });
+addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) document.body.classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); take(e.dataTransfer.files[0]); });
+
+load(sampleLibrary());
+let width = 0;
+const ro = new ResizeObserver(() => { if (svg.clientWidth !== width) { width = svg.clientWidth; draw(); } }); ro.observe(svg);
+document.fonts?.ready.then(draw);
+window.playOrSkip = {analyze, readLibrary, picture, group, joinNames, get maybe() { return $('maybe').pairs.map(p => [p.small.name, p.big.name]); }, get data() { return data; }};
+}
+</script>
+</body>
+</html>
