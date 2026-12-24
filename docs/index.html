@@ -124,6 +124,7 @@ input[type=range]{height:44px;width:200px;accent-color:var(--red)}
 .pic.round{border-radius:50%}.pic img{width:100%;height:100%;object-fit:cover;display:block}
 .bars li.has{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center}.bars li.has>section{display:block}
 #pick.has{display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:start}#pick .pic{width:84px;height:84px;font-size:34px}
+@media(max-width:600px){#pick.has{grid-template-columns:56px 1fr;gap:12px}#pick .pic{width:56px;height:56px;font-size:24px}}
 footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
 </style>
 <section class="band"><div class="in nums" id="nums"></div></section>
@@ -132,6 +133,7 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
 #vs{background:var(--blue);color:var(--dark)}
 #vs button,#vs .file{border-color:var(--dark);color:var(--dark)}#vs .file{background:var(--dark);color:#fff}
 #vs>.in>p{margin:8px 0 16px}#vs .fine{font-size:14px;margin-top:12px}#vsay{font-weight:600}
+#vsnames{margin-top:18px}#vsnames label{display:grid;gap:4px;font-weight:600;font-size:15px}#vsnames input{font:16px Figtree,system-ui,sans-serif;min-height:44px;padding:8px 12px;border:2px solid var(--dark);background:#fff;color:var(--dark);width:min(220px,100%)}
 #vsout{margin-top:26px}#vsout h3{font:400 clamp(22px,3vw,30px)/1.1 "Dela Gothic One",Impact,sans-serif;margin:0 0 8px;text-wrap:balance}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px 36px;margin-top:20px}
 .vgrid h4{font-size:18px;margin:0 0 6px}.vgrid ul{list-style:none;margin:0;padding:0}.vgrid li{border-top:1px solid #1b131040;margin:0;padding:8px 0}.vgrid li span{display:block;overflow-wrap:anywhere;font-weight:600}.vgrid small{font-size:14px}
@@ -143,11 +145,16 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
   <div class="row">
     <label class="file">Add a second Library.xml<input type="file" id="file2" accept=".xml,text/xml"></label>
     <button id="demo" type="button">Try it with a made-up friend</button>
+    <button id="vscard" type="button" hidden>Save this comparison as a picture</button>
     <button id="vsoff" type="button" hidden>Clear</button>
     <span id="vsay" role="status"></span>
   </div>
   <p class="fine">Your friend exports theirs the same way you did, then sends it to you. Both files are read inside this page and never uploaded.</p>
-  <div id="vsout"></div>
+  <div class="row" id="vsnames" hidden>
+    <label for="na">Your name<input type="text" id="na" maxlength="24" placeholder="You" autocomplete="off"></label>
+    <label for="nb">Their name<input type="text" id="nb" maxlength="24" placeholder="Them" autocomplete="off"></label>
+  </div>
+  <div id="vsout" aria-live="polite"></div>
 </div></section>
 <style>
 #fix{border-top:1px solid var(--line)}
@@ -164,7 +171,7 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
     <label for="to">is the same artist as<input type="search" id="to" list="names" autocomplete="off" required></label>
     <button>Join them</button><span id="joined" role="status"></span>
   </form>
-  <div id="maybe"></div><div id="done"></div>
+  <div id="maybe"></div><div id="acts"></div><div id="done"></div>
 </div></section>
 </main>
 <footer class="band"><div class="in"><p>Not affiliated with Apple, Deezer or Wikipedia. Your library stays in this browser tab and is gone when you close it. Only the name fixes you make are remembered, in this browser.</p></div></footer>
@@ -189,7 +196,7 @@ const W = '[\\p{L}\\p{N}_]';
 let byKey, HOLD;
 const protect = names => { byKey = new Map(names.map(p => [p.toLowerCase(), p])); HOLD = new RegExp(`(?<!${W})(?:${[...byKey.values()].sort((a, b) => b.length - a.length).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?!${W})`, 'giu'); };
 protect(PROTECTED);
-const SPLIT = /,(?!\s*Jr\b)\s*|\s+&\s+|\s+and\s+(?!the\b)|\s+x\s+|\s+(?:featuring|with)\s+/;
+const SPLIT = /,(?!\s*Jr\b)\s*|\s+&\s+|\s+and\s+(?!the\b)|\s+x\s+|\s+(?:[Ff]eaturing|with|[Ff]eat\.?|[Ff]t\.?)\s+/;
 const FEAT = /[(\[]\s*(?:(?:feat|ft)\.\s*|(?:feat|ft|featuring|with)\s+)([^)\]]+)[)\]]|\s(?:feat\.|ft\.|featuring)\s+([^(\[]+)/gi;
 
 const splitArtists = text => {
@@ -216,14 +223,14 @@ const findBands = songs => {
   const note = (name, where) => { const k = spell(name); (seen.get(k) || seen.set(k, new Set()).get(k)).add(where); };
   for (const s of songs) {
     const parts = splitArtists(s.artist); parts.forEach(p => note(p, s.artist));
-    if (parts.length > 1 && !/\s(x|with|featuring)\s/i.test(s.artist)) { const c = credit.get(s.artist) || credit.set(s.artist, {parts, n: 0, own: 0}).get(s.artist); c.n++; if (s.albumArtist === s.artist) c.own++; }
+    if (parts.length > 1 && !/\s(x|with|featuring|feat\.?|ft\.?)\s/i.test(s.artist)) { const c = credit.get(s.artist) || credit.set(s.artist, {parts, n: 0, own: 0}).get(s.artist); c.n++; if (s.albumArtist === s.artist) c.own++; }
     credits('', s.name).forEach(p => note(p, 'feat'));
   }
   const bands = [];
   for (const [name, c] of credit) {
     const alone = p => seen.get(spell(p)).size === 1, last = name.split(/\s(?:&|and)\s/i).at(-1);
     const theBand = !name.includes(',') && /^the /i.test(last) && !SOLO_THE.test(last) && alone(c.parts.at(-1));
-    if (c.parts.every(alone) && c.n >= 2 && c.own || theBand) bands.push(name);
+    if ((c.parts.every(alone) && c.n >= 2 && c.own || theBand) && !apart.includes(spell(name))) bands.push(name);
   }
   protect([...PROTECTED, ...bands]);
   return bands;
@@ -269,9 +276,9 @@ const readLibrary = text => {
 };
 
 /* ---------- Name fixes made by the viewer, remembered in this browser ---------- */
-let fixes = Object.create(null), fixNames = Object.create(null), ignored = [];
-try { const v = JSON.parse(localStorage.getItem('play-or-skip-names') || '{}'); Object.assign(fixes, v.fixes); Object.assign(fixNames, v.names); ignored = v.ignored || []; } catch {}
-const keep = () => { try { localStorage.setItem('play-or-skip-names', JSON.stringify({fixes, names: fixNames, ignored})); } catch {} };
+let fixes = Object.create(null), fixNames = Object.create(null), ignored = [], apart = [];
+try { const v = JSON.parse(localStorage.getItem('play-or-skip-names') || '{}'); Object.assign(fixes, v.fixes); Object.assign(fixNames, v.names); ignored = v.ignored || []; apart = v.apart || []; } catch {}
+const keep = () => { try { localStorage.setItem('play-or-skip-names', JSON.stringify({fixes, names: fixNames, ignored, apart})); } catch {} };
 const words = s => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/).filter(Boolean);
 const oneOff = (a, b) => { // same except for one added, dropped or changed letter
   if (a === b || Math.abs(a.length - b.length) > 1) return false;
@@ -554,7 +561,7 @@ const saveFile = async (filename, blob) => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 let saver = null; // inside Claude the page saves through its own dialog; on a normal website, a plain download
-if (window.claude?.use) { $('card').hidden = true; window.claude.use('downloads').then(d => { if (d) { saver = d; $('card').hidden = false; } }).catch(() => {}); }
+if (window.claude?.use) { $('card').hidden = true; window.claude.use('downloads').then(d => { if (d) { saver = d; $('card').hidden = false; if (second) vsDraw(); } }).catch(() => {}); }
 $('card').addEventListener('click', async () => {
   const b = $('card'), was = b.textContent;
   try {
@@ -734,7 +741,7 @@ const friends = (mine, theirs) => {
   return {
     overlap: both.reduce((t, x) => t + Math.min(x.a.share, x.b.share), 0), shared: played.length,
     love: rank(played.filter(x => x.a.love && x.b.love), x => Math.min(x.a.share, x.b.share)),
-    iLove: rank(both.filter(x => x.a.love && x.b.skip), x => x.a.share * x.b.rate), theyLove: rank(both.filter(x => x.b.love && x.a.skip), x => x.b.share * x.a.rate),
+    iLove: rank(both.filter(x => x.a.love && x.b.skip && x.b.rate - x.a.rate >= .05), x => x.a.share * x.b.rate), theyLove: rank(both.filter(x => x.b.love && x.a.skip && x.a.rate - x.b.rate >= .05), x => x.b.share * x.a.rate),
     forMe: only(B, A), forThem: only(A, B),
   };
 };
@@ -742,29 +749,86 @@ const between = (one, two) => {
   const [old, now] = one.date <= two.date ? [one, two] : [two, one], key = s => s.id || s.artist + '\u0000' + s.name, before = new Map(old.songs.map(s => [key(s), s]));
   const songs = now.songs.map(s => { const b = before.get(key(s)); return {...s, plays: Math.max(0, s.plays - (b?.plays || 0)), skips: Math.max(0, s.skips - (b?.skips || 0))}; });
   const moved = songs.filter(s => s.plays || s.skips);
-  return {old, now, added: now.songs.filter(s => !before.has(key(s))).length, songs: moved, sum: moved.some(s => s.plays) ? analyze({songs: moved, date: now.date}) : null};
+  // Where artists stood before, against where they stand in just this stretch
+  const sum = moved.some(s => s.plays) ? analyze({songs: moved, date: now.date}) : null, place = l => new Map(l.filter(a => a.plays).sort((a, b) => b.plays - a.plays).map((a, i) => [spell(a.name), {rank: i + 1, plays: a.plays, name: a.name}]));
+  const was = place(analyze(old).artists), is = sum ? place(sum.artists) : new Map(), up = [], down = [];
+  for (const [k, n] of is) { const o = was.get(k); if (n.rank <= 40 && n.plays >= 5 && (!o || o.rank - n.rank >= 5)) up.push({name: n.name, was: o?.rank, is: n.rank, by: o ? Math.log(o.rank / n.rank) : Math.log((was.size + 1) / n.rank)}); }
+  for (const [k, o] of was) { const n = is.get(k); if (o.rank <= 40 && (!n || n.rank - o.rank >= 5)) down.push({name: o.name, was: o.rank, is: n?.rank, by: Math.log((n?.rank || is.size + 1) / o.rank)}); }
+  const newIds = new Set(now.songs.map(key));
+  return {old, now, up: up.sort((a, b) => b.by - a.by).slice(0, 6), down: down.sort((a, b) => b.by - a.by).slice(0, 6), removed: old.songs.filter(s => !newIds.has(key(s))).length, added: now.songs.filter(s => !before.has(key(s))).length, songs: moved, sum};
 };
-const vsRows = (title, rows, none) => `<section><h4>${esc(title)}</h4>${rows.length ? `<ul>${rows.map(r => `<li><span>${esc(r[0])}</span><small>${esc(r[1])}</small></li>`).join('')}</ul>` : `<p>${esc(none)}</p>`}</section>`;
-const vsDraw = () => {
-  $('vsoff').hidden = !second; $('demo').hidden = own || !!second;
-  if (!second) { $('vsout').innerHTML = ''; return; }
-  const day = d => d.toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
+// Songs both have played: same title (ignoring features) and same main artist
+const sharedSongs = (one, two) => {
+  const list = lib => { const m = new Map(); for (const s of lib.songs) if (s.plays) { const k = plain(s.name.replace(/\s(?:feat\.|ft\.).*$/i, '')) + '|' + spell(splitArtists(s.artist)[0] || s.artist), v = m.get(k); if (v) { v.plays += s.plays; } else m.set(k, {name: s.name, artist: s.artist, plays: s.plays}); } return m; };
+  const A = list(one), B = list(two), all = [...A].filter(([k]) => B.has(k)).map(([k, a]) => ({name: a.name, artist: a.artist, a: a.plays, b: B.get(k).plays}));
+  return all.sort((x, y) => Math.min(y.a, y.b) - Math.min(x.a, x.b) || y.a + y.b - x.a - x.b);
+};
+// Everything the comparison says, used by both the page and the picture
+let vsData = null;
+const compare = () => {
+  const day = d => d.toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'}), six = l => l.slice(0, 6);
   if (sameLibrary(library, second)) {
-    const d = between(library, second);
-    if (!d.sum) { $('vsout').innerHTML = `<h3>No new plays between these two exports.</h3><p>They're from ${esc(day(d.old.date))} and ${esc(day(d.now.date))}. Export again after some listening and compare then.</p>`; return; }
-    const top = [...d.sum.artists].sort((a, b) => b.time - a.time).filter(a => a.plays).slice(0, 6), songs = [...d.songs].filter(s => s.plays).sort((a, b) => b.plays - a.plays).slice(0, 6), sk = [...d.songs].filter(s => s.skips).sort((a, b) => b.skips - a.skips).slice(0, 6);
-    $('vsout').innerHTML = `<h3>${esc(hours(d.sum.total))} of listening from ${esc(day(d.old.date))} to ${esc(day(d.now.date))}</h3><p>${many(d.songs.reduce((t, s) => t + s.plays, 0), 'play')}, ${many(d.added, 'song')} added.</p><div class="vgrid">${vsRows('Top artists in that time', top.map(a => [a.name, `${many(a.plays, 'play')}, ${hours(a.time)}`]))}${vsRows('Top songs in that time', songs.map(s => [s.name, `${s.artist}, ${many(s.plays, 'play')}`]))}${vsRows('Most skipped in that time', sk.map(s => [s.name, `${s.artist}, ${many(s.skips, 'skip')}`]), 'No skips recorded.')}</div>`;
-    return;
+    const d = between(library, second), from = day(d.old.date), to = day(d.now.date);
+    if (!d.sum) return {self: true, title: 'No new plays between these two exports.', sub: `They're from ${from} and ${to}. Export again after some listening and compare then.`, parts: []};
+    const rank = m => m.was && m.is ? `Was #${m.was}, now #${m.is}` : m.is ? `New at #${m.is}` : `Was #${m.was}, no plays since`;
+    return {self: true, title: `${hours(d.sum.total)} of listening from ${from} to ${to}`, sub: `${many(d.songs.reduce((t, s) => t + s.plays, 0), 'play')}, ${many(d.added, 'song')} added, ${fmt(d.removed)} removed. Plays of removed songs can't be counted.`, parts: [
+      ['Top artists in that time', six([...d.sum.artists].sort((a, b) => b.time - a.time).filter(a => a.plays)).map(a => [a.name, `${many(a.plays, 'play')}, ${hours(a.time)}`])],
+      ['Top songs in that time', six([...d.songs].filter(s => s.plays).sort((a, b) => b.plays - a.plays)).map(s => [s.name, `${s.artist}, ${many(s.plays, 'play')}`])],
+      ['On the way up, by plays', d.up.map(m => [m.name, rank(m)]), 'Nobody has climbed much yet.'],
+      ['Cooling off, by plays', d.down.map(m => [m.name, rank(m)]), 'Nobody has dropped much yet.'],
+      ['Most skipped in that time', six([...d.songs].filter(s => s.skips).sort((a, b) => b.skips - a.skips)).map(s => [s.name, `${s.artist}, ${many(s.skips, 'skip')}`]), 'No skips recorded.'],
+    ]};
   }
-  const f = friends(data.artists, analyze(second).artists), both = x => `You: ${many(x.a.plays, 'play')}. Them: ${many(x.b.plays, 'play')}.`, clash = x => `You skip ${pct(x.a.rate)}. They skip ${pct(x.b.rate)}.`, solo = x => `${many(x.plays, 'play')}, skipped ${pct(x.rate)} of the time`;
-  $('vsout').innerHTML = `<h3>${f.shared ? `${share(f.overlap)} of your listening overlaps` : 'You have no artists in common'}</h3><p>${f.shared ? `You've both played ${many(f.shared, 'artist')}. 100% would mean you split your time between the same artists in the same way.` : 'Use the last two lists to introduce each other to something new.'}</p><div class="vgrid">${vsRows('You both love', f.love.map(x => [x.name, both(x)]), 'No shared favorites yet.')}${vsRows('You love, they skip', f.iLove.map(x => [x.name, clash(x)]), 'Nothing to fight about here.')}${vsRows('They love, you skip', f.theyLove.map(x => [x.name, clash(x)]), 'Nothing to fight about here.')}${vsRows('They should play you', f.forMe.map(x => [x.name, solo(x)]), 'You already know their favorites.')}${vsRows('You should play them', f.forThem.map(x => [x.name, solo(x)]), 'They already know your favorites.')}</div>`;
+  const other = analyze(second), f = friends(data.artists, other.artists), songs = sharedSongs(library, second), a = $('na').value.trim(), b = $('nb').value.trim(), A = a || 'You', B = b || 'Them';
+  const loves = a ? `${a} loves` : 'You love', skips = a ? `${a} skips` : 'you skip', bLoves = b ? `${b} loves` : 'They love', bSkips = b ? `${b} skips` : 'they skip';
+  const both = x => `${A}: ${many(x.a.plays, 'play')}. ${B}: ${many(x.b.plays, 'play')}.`, clash = x => `${A} skip${a ? 's' : ''} ${pct(x.a.rate)}. ${b || 'They'} skip${b ? 's' : ''} ${pct(x.b.rate)}.`, solo = x => `${many(x.plays, 'play')}, skipped ${pct(x.rate)} of the time`;
+  return {self: false, title: f.shared ? `${share(f.overlap)} of ${a && b ? `${a} and ${b}'s` : 'your'} listening overlaps` : `${a && b ? `${a} and ${b}` : 'You'} have no artists in common`, sub: f.shared ? `You've both played ${many(f.shared, 'artist')} and ${many(songs.length, 'song')}. 100% would mean you split your time between the same artists in the same way.` : 'Use the last two lists to introduce each other to something new.', parts: [
+    [a && b ? `${a} and ${b} both love` : 'You both love', f.love.map(x => [x.name, both(x)]), 'No shared favorites yet.'],
+    [`${loves}, ${bSkips}`, f.iLove.map(x => [x.name, clash(x)]), 'Nothing to fight about here.'],
+    [`${bLoves}, ${skips}`, f.theyLove.map(x => [x.name, clash(x)]), 'Nothing to fight about here.'],
+    ['Songs you both play', six(songs).map(x => [x.name, `${x.artist}. ${A}: ${fmt(x.a)}. ${B}: ${fmt(x.b)}.`]), 'No songs in common.'],
+    [`${b || 'They'} should play ${a || 'you'}`, f.forMe.map(x => [x.name, solo(x)]), `${a || 'You'} already know${a ? 's' : ''} their favorites.`],
+    [`${a || 'You'} should play ${b || 'them'}`, f.forThem.map(x => [x.name, solo(x)]), `${b || 'They'} already know${b ? 's' : ''} your favorites.`],
+  ]};
 };
+const vsRows = ([title, rows, none]) => `<section><h4>${esc(title)}</h4>${rows.length ? `<ul>${rows.map(r => `<li><span>${esc(r[0])}</span><small>${esc(r[1])}</small></li>`).join('')}</ul>` : `<p>${esc(none || 'Nothing yet.')}</p>`}</section>`;
+const vsDraw = () => {
+  $('vsoff').hidden = !second; $('demo').hidden = own || !!second; vsData = second ? compare() : null;
+  $('vsnames').hidden = !second || vsData.self; $('vscard').hidden = !vsData?.parts.length || !!(window.claude && !saver);
+  $('vsout').innerHTML = vsData ? `<h3>${esc(vsData.title)}</h3><p>${esc(vsData.sub)}</p><div class="vgrid">${vsData.parts.map(vsRows).join('')}</div>` : '';
+};
+let nameTimer;
+for (const id of ['na', 'nb']) $(id).addEventListener('input', () => { clearTimeout(nameTimer); nameTimer = setTimeout(() => { if (second) vsDraw(); }, 250); });
+const vsPicture = () => {
+  const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), M = 54, colors = ['#ffcf33', '#ff9dbb', '#ff6a45', '#fff'];
+  x.fillStyle = '#8fd0ff'; x.fillRect(0, 0, W, H); x.fillStyle = DARK;
+  const fit = (t, size, face, weight, max) => { x.font = `${weight} ${size}px ${face}`; if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + '…').width > max) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+  let size = 60, rows; for (; ; size -= 3) { x.font = `400 ${size}px ${TITLE}`; rows = ['']; for (const w of vsData.title.split(' ')) { const n = (rows.at(-1) + ' ' + w).trim(); x.measureText(n).width > W - M * 2 && rows.at(-1) ? rows.push(w) : rows[rows.length - 1] = n; } if (size < 30 || rows.length <= 3) break; }
+  rows.forEach((t, i) => x.fillText(t, M, 100 + i * size * 1.12));
+  const top = 290, gap = 24, bw = (W - M * 2 - gap) / 2, bh = 470;
+  vsData.parts.slice(0, 4).forEach(([title, list, none], i) => {
+    const bx = M + i % 2 * (bw + gap), by = top + (i >> 1) * (bh + gap);
+    x.fillStyle = colors[i]; x.fillRect(bx, by, bw, bh); x.fillStyle = DARK;
+    const words = title.split(' '), lines = ['']; x.font = `400 27px ${TITLE}`; for (const w of words) { const n = (lines.at(-1) + ' ' + w).trim(); x.measureText(n).width > bw - 48 && lines.at(-1) ? lines.push(w) : lines[lines.length - 1] = n; }
+    lines.slice(0, 2).forEach((t, k) => x.fillText(fit(t, 27, TITLE, 400, bw - 48), bx + 24, by + 48 + k * 32));
+    const y0 = by + 62 + Math.min(2, lines.length) * 32; if (!list.length) { x.fillText(fit(none || 'Nothing yet.', 22, BODY, 600, bw - 48), bx + 24, y0 + 20); return; }
+    list.slice(0, 4).forEach((r, k) => { const y = y0 + 16 + k * 84; x.fillText(fit(r[0], 28, BODY, 700, bw - 48), bx + 24, y); x.fillText(fit(r[1], 21, BODY, 400, bw - 48), bx + 24, y + 30); });
+  });
+  x.fillText(fit(`Play or Skip${own ? '' : ', with made-up sample data'}`, 25, BODY, 700, W - M * 2), M, H - 40);
+  return new Promise(done => c.toBlob(done, 'image/png'));
+};
+$('vscard').addEventListener('click', async () => {
+  const b = $('vscard'), was = 'Save this comparison as a picture';
+  try { await saveFile('play-or-skip-compare.png', await vsPicture()); b.textContent = 'Saved'; } catch { b.textContent = 'Not saved'; }
+  setTimeout(() => b.textContent = was, 1800);
+});
 $('file2').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   $('vsay').textContent = 'Reading…'; await new Promise(r => setTimeout(r, 40));
   try {
     const next = readLibrary(await file.text());
     if (!next.songs.some(s => s.plays)) throw Error('That library has no music with play counts.');
+    $('nb').value = '';
     second = next; vsDraw(); $('vsay').textContent = own ? '' : 'Compared with the sample data. Choose your own library at the top for a real comparison.';
   } catch (err) { $('vsay').textContent = err.message || 'That file could not be read.'; }
 });
@@ -777,6 +841,7 @@ const fixUI = () => {
   const L = lookalikes(data.artists, data.pairs), D = Object.entries(fixes);
   $('maybe').innerHTML = L.length ? `<h3>Could these be the same?</h3><ul>${L.map((p, i) => `<li><span><b>${esc(p.small.name)}</b> (${many(p.small.plays, 'play')}) and <b>${esc(p.big.name)}</b> (${many(p.big.plays, 'play')})</span><button type="button" data-yes="${i}">Same artist</button><button type="button" data-no="${i}">Different</button></li>`).join('')}</ul>` : '';
   $('maybe').pairs = L;
+  $('acts').innerHTML = data.bands.length || apart.length ? `<h3>Kept together as one act</h3><ul>${data.bands.map((b, i) => `<li><span><b>${esc(b)}</b></span><button type="button" data-split="${i}">Split into separate artists</button></li>`).join('')}${apart.map((k, i) => `<li><span>${esc(fixNames[k] || k)} is split into separate artists</span><button type="button" data-rejoin="${i}">Undo</button></li>`).join('')}</ul>` : '';
   $('done').innerHTML = D.length ? `<h3>Names you joined</h3><ul>${D.map(([k, to]) => `<li><span>${esc(fixNames[k] || k)} counts as <b>${esc(to)}</b></span><button type="button" data-undo="${esc(k)}">Undo</button></li>`).join('')}</ul>` : '';
 };
 const refresh = () => {
@@ -795,6 +860,8 @@ $('fix').addEventListener('click', e => {
   const d = e.target.dataset, L = $('maybe').pairs || [];
   if (d.yes) { const p = L[d.yes]; joinNames(p.small.name, p.big.name); }
   else if (d.no) { ignored.push(L[d.no].id); keep(); fixUI(); }
+  else if (d.split) { const n = data.bands[d.split]; apart.push(spell(n)); fixNames[spell(n)] = n; refresh(); }
+  else if (d.rejoin) { delete fixNames[apart[d.rejoin]]; apart.splice(d.rejoin, 1); refresh(); }
   else if (d.undo) { delete fixes[d.undo]; delete fixNames[d.undo]; refresh(); }
 });
 
@@ -833,7 +900,7 @@ load(sampleLibrary());
 let width = 0;
 const ro = new ResizeObserver(() => { if (svg.clientWidth !== width) { width = svg.clientWidth; draw(); } }); ro.observe(svg);
 document.fonts?.ready.then(draw);
-window.playOrSkip = {analyze, readLibrary, friends, between, picture, group, joinNames, get maybe() { return $('maybe').pairs.map(p => [p.small.name, p.big.name]); }, get data() { return data; }};
+window.playOrSkip = {analyze, readLibrary, friends, between, picture, vsPicture, sharedSongs, group, joinNames, get maybe() { return $('maybe').pairs.map(p => [p.small.name, p.big.name]); }, get data() { return data; }};
 }
 </script>
 </body>
