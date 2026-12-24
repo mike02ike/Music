@@ -59,8 +59,8 @@ body.over{outline:8px solid var(--red);outline-offset:-8px}
     <span id="status" role="status">Showing sample data, with made-up artists and songs.</span>
   </div>
   <div id="picbar" hidden>
-    <button id="pics" type="button" aria-pressed="false">Show pictures</button>
-    <p id="picnote">Adds artist photos and album covers from Deezer. This sends the names of the artists and albums you're looking at to Deezer, but not your file or your play counts.</p>
+    <button id="pics" type="button" aria-pressed="false">Show pictures and bios</button>
+    <p id="picnote">Adds artist photos and album covers from Deezer, and when you click an artist, their age, hometown and a short bio from Wikipedia. Those sites see which artists and albums you look at, but not your file or your play counts.</p>
   </div>
   <details id="how"><summary>How do I get my library file?</summary>
     <ol>
@@ -83,6 +83,7 @@ input[type=search]{font:16px Figtree,system-ui,sans-serif;min-height:44px;paddin
 input[type=range]{height:44px;width:200px;accent-color:var(--red)}
 #pick{flex:1 1 340px;font-size:17px;min-height:112px}
 #pick b{font-size:20px}
+.bio{display:block;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:16px}.bio strong,.bio span{display:block}.bio span{margin-top:6px}.bio a{color:inherit}
 .twins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:15px}.twins button{min-height:40px;padding:4px 12px;font-size:15px;font-weight:600}
 .note{color:var(--soft);font-size:14px;margin-top:12px}
 </style>
@@ -165,7 +166,7 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
   <div id="maybe"></div><div id="done"></div>
 </div></section>
 </main>
-<footer class="band"><div class="in"><p>Not affiliated with Apple or Deezer. Your library stays in this browser tab and is gone when you close it. Only the name fixes you make are remembered, in this browser.</p></div></footer>
+<footer class="band"><div class="in"><p>Not affiliated with Apple, Deezer or Wikipedia. Your library stays in this browser tab and is gone when you close it. Only the name fixes you make are remembered, in this browser.</p></div></footer>
 
 <script>
 {
@@ -471,14 +472,16 @@ const hours = ms => { const h = ms / 36e5; return h >= 10 ? fmt(h) + ' h' : h >=
 let pickTimer;
 const show = (a, tag) => {
   sel = a; ring(tag);
-  if (!a) { clearTimeout(pickTimer); $('pick').className = ''; $('pick').textContent = 'Hover over a dot to see an artist. Click one to keep it here.'; return; }
+  if (!a) { clearTimeout(pickTimer); $('pick').className = ''; $('pick').style.minHeight = ''; $('pick').textContent = 'Hover over a dot to see an artist. Click one to keep it here.'; return; }
   const twins = sameSpot(a), low = a.plays < min ? ' Below your play minimum, so not on the chart.' : '';
   $('pick').className = pics ? 'has' : '';
-  $('pick').innerHTML = `${pics ? spot('artist', a.name) : ''}<span><b>${esc(a.name)}</b><br>${many(a.plays, 'play')}, skipped ${pct(a.rate)} of the time, ${hours(a.time)} of listening.${a.best.length ? ` Best songs for you: ${a.best.slice(0, 3).map(t => esc(t.name)).join('; ')}.` : ''}${low}${twins.length ? `<span class="twins">Same spot on the chart: ${twins.slice(0, 8).map(t => `<button type="button" data-a="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</span>` : ''}${lock === a ? '<span class="twins"><button type="button" id="unlock">Unlock</button></span>' : ''}</span>`;
-  clearTimeout(pickTimer); pickTimer = setTimeout(() => fill($('pick')), tag ? 450 : 0); // wait, so sweeping across dots doesn't look up everyone
+  $('pick').innerHTML = `${pics ? spot('artist', a.name) : ''}<span><b>${esc(a.name)}</b><br>${many(a.plays, 'play')}, skipped ${pct(a.rate)} of the time, ${hours(a.time)} of listening.${a.best.length ? ` Best songs for you: ${a.best.slice(0, 3).map(t => esc(t.name)).join('; ')}.` : ''}${low}${lock === a && own && !window.claude ? pics ? `<span class="bio" id="bio">${bioHTML(bios.get(a.name))}</span>` : '<span class="twins"><button type="button" id="more">Show photo and bio</button></span>' : ''}${twins.length ? `<span class="twins">Same spot on the chart: ${twins.slice(0, 8).map(t => `<button type="button" data-a="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</span>` : ''}${lock === a ? '<span class="twins"><button type="button" id="unlock">Unlock</button></span>' : ''}</span>`;
+  if (lock === a && pics) fillBio(a);
+  $('pick').style.minHeight = lock && lock !== a && heldHeight ? heldHeight + 'px' : ''; // keeps the page still while peeking
+  clearTimeout(pickTimer); pickTimer = setTimeout(() => fill($('pick')), tag && lock !== a ? 450 : 0); // wait, so sweeping across dots doesn't look up everyone
 };
 // Click to lock an artist. Hovering over another is a peek, and moving away goes back to the locked one.
-const hold = a => { lock = a; show(a, true); };
+const hold = a => { lock = a; heldHeight = 0; show(a, true); };
 const letGo = () => { lock = null; show(null); };
 const rest = () => { if (sel !== lock) show(lock); else ring(); }; // the locked artist, or blank
 const near = e => {
@@ -503,7 +506,7 @@ const groups = g => {
     return `<section style="--c:${QUADS[i][1]}"><h2>${esc(QUADS[i][0])}</h2><p>${often}, skipped ${i < 2 ? 'more' : 'less'} than usual for you. ${many(set.length, 'artist')}.</p>${set.slice(0, 6).map(a => `<button type="button" data-a="${esc(a.name)}"><span>${esc(a.name)}</span>${pct(a.rate)}</button>`).join('')}</section>`;
   }).join('');
 };
-$('pick').addEventListener('click', e => { if (e.target.id === 'unlock') { letGo(); $('find').focus({preventScroll: true}); return; } const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); $('pick').querySelector('button')?.focus({preventScroll: true}); } });
+$('pick').addEventListener('click', e => { if (e.target.id === 'more') { setPics(true); return; } if (e.target.id === 'unlock') { letGo(); $('find').focus({preventScroll: true}); return; } const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); $('pick').querySelector('button')?.focus({preventScroll: true}); } });
 $('groups').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); svg.scrollIntoView({block: 'nearest'}); } });
 
 /* ---------- Headline ---------- */
@@ -592,11 +595,11 @@ const plain = t => spell(t.replace(/\s*[(\[][^)\]]*[)\]]/g, '')); // album name 
 const lookup = (kind, name, artist) => {
   const key = kind + '\u0000' + spell(name) + '\u0000' + spell(artist || '');
   if (!cache.has(key)) cache.set(key, ask(`https://api.deezer.com/search/${kind}?limit=15&q=${encodeURIComponent(kind === 'artist' ? name : `artist:"${artist}" album:"${name.replace(/\s*[(\[][^)\]]*[)\]]/g, '')}"`)}`).then(list => {
-    if (!list) { cache.delete(key); misses++; if (misses === 4) $('picnote').textContent = "Deezer isn't answering right now, so some pictures are missing. Turn pictures off and on to try again."; return ''; }
+    if (!list) { cache.delete(key); misses++; if (misses === 4) $('picnote').textContent = "Deezer isn't answering right now, so some pictures are missing. Turn pictures off and on to try again."; return {url: '', failed: true}; }
     // Only an exact name counts. If two artists share it, take the one with more fans.
     const hits = kind === 'artist' ? list.filter(x => spell(String(x.name)) === spell(name)).sort((a, b) => b.nb_fan - a.nb_fan)
       : list.filter(x => plain(String(x.title)) === plain(name) && spell(String(x.artist?.name || '')) === spell(artist)).sort((a, b) => (spell(String(b.title)) === spell(name)) - (spell(String(a.title)) === spell(name)));
-    return hits.length ? safe(kind === 'artist' ? hits[0].picture_medium : hits[0].cover_medium) : '';
+    return hits.length ? {url: safe(kind === 'artist' ? hits[0].picture_medium : hits[0].cover_medium), id: hits[0].id} : {url: ''};
   }));
   return cache.get(key);
 };
@@ -605,19 +608,79 @@ const fill = root => {
   if (!pics) return;
   root.querySelectorAll('.pic:not([data-asked])').forEach(async p => {
     p.dataset.asked = 1;
-    const url = await lookup(p.dataset.kind, p.dataset.name, p.dataset.artist); if (!url || !pics || !p.isConnected) return;
+    const {url} = await lookup(p.dataset.kind, p.dataset.name, p.dataset.artist); if (!url || !pics || !p.isConnected) return;
     const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.onload = () => p.replaceChildren(img); img.src = url;
   });
 };
+
+/* ---------- Bios from Wikidata and Wikipedia, for a clicked artist ---------- */
+const bios = new Map(); // finished bios, so coming back from a peek shows them at once
+const get = async url => { const x = await fetch(url, {credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(9000)}); if (!x.ok) throw Error(x.status); return x.json(); };
+const wikidata = q => get('https://www.wikidata.org/w/api.php?format=json&origin=*&' + new URLSearchParams(q));
+const word = (o, ...langs) => { for (const l of langs) if (o?.[l]?.value) return String(o[l].value); return ''; };
+// The most trusted values of a Wikidata property
+const facts = (e, p) => { const all = (e.claims?.[p] || []).filter(c => c.rank !== 'deprecated' && c.mainsnak?.datavalue), best = all.filter(c => c.rank === 'preferred'); return (best.length ? best : all).map(c => c.mainsnak.datavalue.value); };
+const dateOf = (e, p) => {
+  const all = facts(e, p).filter(v => v.precision >= 9).map(v => ({y: +v.time.slice(1, 5), m: +v.time.slice(6, 8), d: +v.time.slice(9, 11), exact: v.precision >= 11}));
+  if (!all.length || new Set(all.map(v => v.y)).size > 1) return null; // sources disagree on the year
+  return all.find(v => v.exact) || all[0];
+};
+const years = (from, to) => to.y - from.y - (to.m < from.m || to.m === from.m && to.d < from.d ? 1 : 0);
+const dated = v => v.exact ? new Date(v.y, v.m - 1, v.d).toLocaleDateString(undefined, {month: 'long', day: 'numeric', year: 'numeric'}) : String(v.y);
+const findPerson = async (name, deezer) => {
+  if (deezer) { const x = await wikidata({action: 'query', list: 'search', srlimit: 2, srprop: '', srsearch: `haswbstatement:P2722=${+deezer}`}), l = x.query?.search || []; if (l.length === 1) return l[0].title; }
+  // No Deezer id on record: accept a musician only if exactly one has this name
+  const x = await wikidata({action: 'query', list: 'search', srlimit: 20, srprop: '', srsearch: `inlabel:"${name.replace(/"/g, '')}" haswbstatement:P434`}), ids = (x.query?.search || []).map(i => i.title);
+  if (!ids.length) return '';
+  const e = (await wikidata({action: 'wbgetentities', ids: ids.join('|'), props: 'labels|aliases', languages: 'en|mul'})).entities || {};
+  const same = Object.values(e).filter(v => [word(v.labels, 'en'), word(v.labels, 'mul'), ...(v.aliases?.en || []).map(a => a.value)].some(n => n && spell(n) === spell(name)));
+  return same.length === 1 ? same[0].id : '';
+};
+const placeOf = async id => {
+  const e = (await wikidata({action: 'wbgetentities', ids: id, props: 'labels|descriptions', languages: 'en|mul'})).entities?.[id], name = word(e?.labels, 'en', 'mul');
+  const more = word(e?.descriptions, 'en').match(/\b(?:in|of) ([A-Z][^()]{2,60})$/)?.[1] || ''; // "city in Pennsylvania, United States"
+  return name && more && !/ and |;/.test(more) && !more.includes(name) ? `${name}, ${more}` : name;
+};
+const bioOf = async name => {
+  const hit = await lookup('artist', name); if (hit.failed) throw Error('Deezer');
+  const id = await findPerson(name, hit.id); if (!id) return null;
+  const e = (await wikidata({action: 'wbgetentities', ids: id, props: 'claims|descriptions|sitelinks', languages: 'en', sitefilter: 'enwiki'})).entities[id];
+  const human = facts(e, 'P31').some(v => v.id === 'Q5'), born = human && dateOf(e, 'P569'), died = human && dateOf(e, 'P570'), gone = human && facts(e, 'P570').length > 0, began = !human && dateOf(e, 'P571');
+  const spot = facts(e, human ? 'P19' : 'P740')[0]?.id, page = e.sitelinks?.enwiki?.title;
+  const [place, wiki] = await Promise.all([spot ? placeOf(spot).catch(() => '') : '', page ? get('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(page.replace(/ /g, '_'))).catch(() => null) : null]);
+  const t = new Date(), now = {y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate()}, bits = [], where = place ? ` in ${place}` : '';
+  if (born && !gone) bits.push(born.exact ? `${years(born, now)} years old, born ${dated(born)}${where}` : `Born in ${born.y}${where}`);
+  if (born && gone) bits.push(`Born ${dated(born)}${where}` + (died ? `, died ${dated(died)}${born.exact && died.exact ? ` at ${years(born, died)}` : ''}` : ''));
+  if (!born && died) bits.push(`Died ${dated(died)}`);
+  if (began) bits.push(`Formed in ${began.y}`);
+  if (place && !born) bits.push(`${human ? 'Born in' : 'From'} ${place}`);
+  let text = typeof wiki?.extract === 'string' && wiki.type === 'standard' ? wiki.extract : '';
+  if (text.length > 280) { // whole sentences only, and "J. Cole" is not the end of one
+    const parts = []; for (const x of text.match(/[^.!?]+[.!?]+["”')]*\s*|[^.!?]+$/g) || [text]) { const p = parts.at(-1); if (p && (/(?:\b\p{L}|\b(?:Jr|Sr|Dr|Mr|Mrs|Ms|St|vs|feat|No|Inc|Vol))\.\s*$/u.test(p) || !/\s$/.test(p) || !/^["“'(]?[\p{Lu}\d]/u.test(x))) parts[parts.length - 1] += x; else parts.push(x); }
+     let out = ''; for (const x of parts) { if (out.length > 60 && (out + x).length > 340) break; out += x; } text = out.trim(); }
+  if (!text) { const d = word(e.descriptions, 'en'); text = d ? d[0].toUpperCase() + d.slice(1) + '.' : ''; }
+  return bits.length || text ? {bits, text, link: page && wiki ? 'https://en.wikipedia.org/wiki/' + encodeURIComponent(page.replace(/ /g, '_')) : 'https://www.wikidata.org/wiki/' + id, site: page && wiki ? 'Wikipedia' : 'Wikidata'} : null;
+};
+const bioHTML = b => b === null ? '<span>No bio found for this artist.</span>' : b === 'failed' ? "<span>Couldn't load a bio right now. Unlock and click again to retry.</span>" : !b ? '<span>Looking up a bio…</span>' : `${b.bits.length ? `<strong>${b.bits.map(x => esc(x) + '.').join(' ')}</strong>` : ''}<span>${esc(b.text)} <a href="${esc(b.link)}">${b.site === 'Wikipedia' ? 'Read more on Wikipedia' : 'See Wikidata'}</a></span>`;
+let heldHeight = 0;
+const fillBio = async a => {
+  if (!bios.has(a.name)) {
+    let b; try { b = await bioOf(a.name); bios.set(a.name, b); } catch { b = 'failed'; }
+    if (!pics || lock !== a || sel !== a || !$('bio')) return;
+    $('bio').innerHTML = bioHTML(b);
+  }
+  heldHeight = $('pick').offsetHeight;
+};
+
 const setPics = on => {
-  pics = on; misses = 0; $('pics').setAttribute('aria-pressed', on); $('pics').textContent = on ? 'Hide pictures' : 'Show pictures';
-  $('picnote').innerHTML = on ? 'Pictures from <a href="https://www.deezer.com" style="color:inherit">Deezer</a>. A colored initial means there was no exact match.' : "Adds artist photos and album covers from Deezer. This sends the names of the artists and albums you're looking at to Deezer, but not your file or your play counts.";
+  pics = on; misses = 0; $('pics').setAttribute('aria-pressed', on); $('pics').textContent = on ? 'Hide pictures and bios' : 'Show pictures and bios';
+  $('picnote').innerHTML = on ? 'Pictures from <a href="https://www.deezer.com" style="color:inherit">Deezer</a>, bios from <a href="https://en.wikipedia.org" style="color:inherit">Wikipedia</a>. Click an artist to see their bio. A colored initial means there was no exact match.' : "Adds artist photos and album covers from Deezer, and when you click an artist, their age, hometown and a short bio from Wikipedia. Those sites see which artists and albums you look at, but not your file or your play counts.";
   if (on && !frame) { frame = document.createElement('iframe'); frame.setAttribute('sandbox', 'allow-scripts'); frame.hidden = true; frame.title = ''; frame.srcdoc = FRAME; document.body.append(frame); }
   if (!on) { line.length = 0; cache.clear(); }
   lists(); show(sel);
 };
 $('pics').addEventListener('click', () => setPics(!pics));
-if (window.claude) { $('pics').hidden = true; $('picnote').textContent = "Artist photos and album covers work on the web version of this page. They can't load inside Claude."; }
+if (window.claude) { $('pics').hidden = true; $('picnote').textContent = "Artist photos, album covers and bios work on the web version of this page. They can't load inside Claude."; }
 
 /* ---------- Lists ---------- */
 const open = new Set();
@@ -716,7 +779,7 @@ const fixUI = () => {
 };
 const refresh = () => {
   keep(); const was = sel?.name, held = lock?.name, at = min, wide = [...open]; load(library); wide.forEach(x => open.add(x)); lists(); setMin(at); draw(); title();
-  const by = n => data.artists.find(a => n && spell(a.name) === (fixes[spell(n)] ? spell(fixes[spell(n)]) : spell(n))), a = by(held) || by(was); if (by(held)) lock = a; if (a) show(a);
+  heldHeight = 0; const by = n => data.artists.find(a => n && spell(a.name) === (fixes[spell(n)] ? spell(fixes[spell(n)]) : spell(n))), a = by(held) || by(was); if (by(held)) lock = a; if (a) show(a);
 };
 const joinNames = (from, to) => { const k = spell(from); if (k === spell(to)) return false; fixes[k] = to; fixNames[k] = from; if (fixes[spell(to)] && spell(fixes[spell(to)]) === k) delete fixes[spell(to)]; refresh(); return true; };
 $('join').addEventListener('submit', e => {
