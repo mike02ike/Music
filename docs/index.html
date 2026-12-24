@@ -81,7 +81,7 @@ body.over{outline:8px solid var(--red);outline-offset:-8px}
 .tools label{display:grid;gap:4px;font-weight:600;font-size:15px}
 input[type=search]{font:16px Figtree,system-ui,sans-serif;min-height:44px;padding:8px 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);width:min(260px,100%)}
 input[type=range]{height:44px;width:200px;accent-color:var(--red)}
-#pick{flex:1 1 340px;font-size:17px;min-height:80px}
+#pick{flex:1 1 340px;font-size:17px;min-height:112px}
 #pick b{font-size:20px}
 .twins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:15px}.twins button{min-height:40px;padding:4px 12px;font-size:15px;font-weight:600}
 .note{color:var(--soft);font-size:14px;margin-top:12px}
@@ -480,7 +480,7 @@ const show = (a, tag) => {
 // Click to lock an artist. Hovering over another is a peek, and moving away goes back to the locked one.
 const hold = a => { lock = a; show(a, true); };
 const letGo = () => { lock = null; show(null); };
-const rest = () => { if (lock && sel !== lock) show(lock); else ring(); };
+const rest = () => { if (sel !== lock) show(lock); else ring(); }; // the locked artist, or blank
 const near = e => {
   const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, click = e.type === 'click';
   let found = null, dist = click && e.pointerType === 'mouse' ? 16 : 26;
@@ -742,7 +742,7 @@ const load = lib => {
   $('nums').innerHTML = [[fmt(data.total/36e5), 'hours listened'], [fmt(data.count), data.count === 1 ? 'song in the library' : 'songs in the library'], [fmt(data.artists.length), data.artists.length === 1 ? 'artist' : 'different artists'], [fmt(data.half), data.half === 1 ? 'artist makes up half of the listening' : 'artists make up half of the listening']].map(n => `<div><b>${n[0]}</b>${n[1]}</div>`).join('');
   $('picbar').hidden = !own; if (!own && pics) setPics(false);
   draw(); lists(); title(); fixUI(); vsDraw();
-  show([...data.artists].filter(a => a.plays >= min).sort((a, b) => b.plays - a.plays)[0] || null);
+  show(null);
 };
 const say = (t, bad) => { $('status').textContent = t; $('status').className = bad ? 'bad' : ''; };
 const take = async file => {
