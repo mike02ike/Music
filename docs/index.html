@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Play or Skip</title>
 <meta name="description" content="Drop in your Apple Music library file and see which artists you love, which you skip, and the songs you forgot about.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Cpath fill='%23ff6a45' d='M0 0h1v1H0z'/%3E%3Cpath fill='%23ff9dbb' d='M1 0h1v1H1z'/%3E%3Cpath fill='%238fd0ff' d='M0 1h1v1H0z'/%3E%3Cpath fill='%23ffcf33' d='M1 1h1v1H1z'/%3E%3C/svg%3E">
 <link rel="canonical" href="https://mike02ike.github.io/Music/">
 <meta property="og:title" content="Play or Skip">
 <meta property="og:description" content="Which artists do you love, and which do you just skip? Find out from your Apple Music library, and compare with a friend.">
@@ -101,7 +102,7 @@ input[type=range]{height:44px;width:200px;accent-color:var(--red)}
     <label for="find">Find an artist<input type="search" id="find" list="names" autocomplete="off"></label><datalist id="names"></datalist>
     <label for="min"><span>Only artists with <output id="minv">15</output>+ plays</span><input type="range" id="min" min="3" max="60" value="15"></label>
   </div>
-  <p class="note">Tap or hover over a dot for details. Some artists share a dot, so click it again to see the next one. The dividing lines are your own middle artist, so "skipped" means more than usual for you<span id="usual"></span>. Both scales are stretched to give each group room.</p>
+  <p class="note">Hover over a dot for a quick look, or click it to lock that artist. Click an empty spot to unlock. Some artists share a dot, so click it again for the next one. The dividing lines are your own middle artist, so "skipped" means more than usual for you<span id="usual"></span>. Both scales are stretched to give each group room.</p>
   <div class="groups" id="groups"></div>
 </div></div>
 
@@ -374,7 +375,8 @@ const sampleLibrary = (start = 11) => {
 const svg = $('plot'), pen = document.createElement('canvas').getContext('2d'), DARK = '#1b1310';
 const QUADS = [['Ignored & skipped','#ff6a45'],['Popular but skipped','#ff9dbb'],['Slow burners','#8fd0ff'],['Favorites','#ffcf33']];
 const TITLE = '"Dela Gothic One",Impact,sans-serif', BODY = 'Figtree,system-ui,sans-serif';
-let data, plotted = {dots: []}, sel = null, min = 15, own = false;
+let data, plotted = {dots: []}, sel = null, lock = null, // sel is on show now, lock is the one clicked
+   min = 15, own = false;
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 
 // Sort artists into the four groups around the middle artist
@@ -453,9 +455,10 @@ const draw = () => {
 };
 // Ring around the chosen artist. The name tag only shows while pointing, so it never hides neighbors for long.
 const ring = tag => {
-  const g = $('ring'), d = plotted.dots.find(d => d.a === sel); if (!g) return;
-  if (!d) { g.innerHTML = ''; return; }
-  let out = `<circle cx="${d.x}" cy="${d.y}" r="${d.r + 3}" fill="${DARK}" stroke="#fff" stroke-width="3"/>`;
+  const g = $('ring'), d = plotted.dots.find(d => d.a === sel), held = lock !== sel && plotted.dots.find(d => d.a === lock); if (!g) return;
+  let out = held ? `<circle cx="${held.x}" cy="${held.y}" r="${held.r + 3}" fill="${DARK}" stroke="#fff" stroke-width="3"/>` : '';
+  if (!d) { g.innerHTML = out; return; }
+  out += `<circle cx="${d.x}" cy="${d.y}" r="${d.r + 3}" fill="${DARK}" stroke="#fff" stroke-width="3"/>`;
   if (tag) {
     pen.font = `700 16px ${BODY}`;
     const extra = sameSpot(d.a).length, t = clip(d.a.name, 26) + (extra ? ` and ${extra} more` : ''), wd = pen.measureText(t).width + 20, x = Math.max(6, Math.min(plotted.w - wd - 6, d.x - wd/2)), y = d.y > 80 ? d.y - d.r - 44 : d.y + d.r + 12;
@@ -468,23 +471,29 @@ const hours = ms => { const h = ms / 36e5; return h >= 10 ? fmt(h) + ' h' : h >=
 let pickTimer;
 const show = (a, tag) => {
   sel = a; ring(tag);
-  if (!a) { $('pick').textContent = ''; return; }
+  if (!a) { clearTimeout(pickTimer); $('pick').className = ''; $('pick').textContent = 'Hover over a dot to see an artist. Click one to keep it here.'; return; }
   const twins = sameSpot(a), low = a.plays < min ? ' Below your play minimum, so not on the chart.' : '';
   $('pick').className = pics ? 'has' : '';
-  $('pick').innerHTML = `${pics ? spot('artist', a.name) : ''}<span><b>${esc(a.name)}</b><br>${many(a.plays, 'play')}, skipped ${pct(a.rate)} of the time, ${hours(a.time)} of listening.${a.best.length ? ` Best songs for you: ${a.best.slice(0, 3).map(t => esc(t.name)).join('; ')}.` : ''}${low}${twins.length ? `<span class="twins">Same spot on the chart: ${twins.slice(0, 8).map(t => `<button type="button" data-a="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</span>` : ''}</span>`;
+  $('pick').innerHTML = `${pics ? spot('artist', a.name) : ''}<span><b>${esc(a.name)}</b><br>${many(a.plays, 'play')}, skipped ${pct(a.rate)} of the time, ${hours(a.time)} of listening.${a.best.length ? ` Best songs for you: ${a.best.slice(0, 3).map(t => esc(t.name)).join('; ')}.` : ''}${low}${twins.length ? `<span class="twins">Same spot on the chart: ${twins.slice(0, 8).map(t => `<button type="button" data-a="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</span>` : ''}${lock === a ? '<span class="twins"><button type="button" id="unlock">Unlock</button></span>' : ''}</span>`;
   clearTimeout(pickTimer); pickTimer = setTimeout(() => fill($('pick')), tag ? 450 : 0); // wait, so sweeping across dots doesn't look up everyone
 };
-let tapped = null;
+// Click to lock an artist. Hovering over another is a peek, and moving away goes back to the locked one.
+const hold = a => { lock = a; show(a, true); };
+const letGo = () => { lock = null; show(null); };
+const rest = () => { if (lock && sel !== lock) show(lock); else ring(); };
 const near = e => {
-  const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let found = null, dist = 26;
+  const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, click = e.type === 'click';
+  let found = null, dist = click && e.pointerType === 'mouse' ? 16 : 26;
   for (const d of plotted.dots) { const q = Math.hypot(d.x - x, d.y - y); if (q < dist) { dist = q; found = d; } }
-  if (!found) { ring(); return; }
-  const here = sel && (found.a === sel || sameSpot(sel).includes(found.a)); // already on this spot
-  if (e.type === 'click' && here && tapped === sel) { const all = [found.a, ...sameSpot(found.a)]; show(all[(all.indexOf(sel) + 1) % all.length], true); } // click again for the next artist
-  else if (!here) show(found.a, true); else ring(true);
-  if (e.type === 'click') tapped = sel;
+  if (!found) { if (click) letGo(); else rest(); return; }
+  const here = [found.a, ...sameSpot(found.a)], at = here.indexOf(lock);
+  if (click) hold(at < 0 ? (here.includes(sel) ? sel : found.a) : here[(at + 1) % here.length]); // same spot again: next artist there
+  else if (at >= 0) { if (sel !== lock) show(lock, true); else ring(true); }
+  else if (here.includes(sel)) ring(true);
+  else show(found.a, true);
 };
-svg.addEventListener('pointermove', near); svg.addEventListener('click', near); svg.addEventListener('pointerleave', () => ring());
+svg.addEventListener('pointermove', near); svg.addEventListener('click', near); svg.addEventListener('pointerleave', rest);
+addEventListener('keydown', e => { if (e.key === 'Escape' && lock) letGo(); });
 
 /* ---------- The four groups as lists ---------- */
 const groups = g => {
@@ -494,8 +503,8 @@ const groups = g => {
     return `<section style="--c:${QUADS[i][1]}"><h2>${esc(QUADS[i][0])}</h2><p>${often}, skipped ${i < 2 ? 'more' : 'less'} than usual for you. ${many(set.length, 'artist')}.</p>${set.slice(0, 6).map(a => `<button type="button" data-a="${esc(a.name)}"><span>${esc(a.name)}</span>${pct(a.rate)}</button>`).join('')}</section>`;
   }).join('');
 };
-$('pick').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { show(data.artists.find(a => a.name === b.dataset.a), true); $('pick').querySelector('button')?.focus({preventScroll: true}); } });
-$('groups').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { show(data.artists.find(a => a.name === b.dataset.a), true); svg.scrollIntoView({block: 'nearest'}); } });
+$('pick').addEventListener('click', e => { if (e.target.id === 'unlock') { letGo(); $('find').focus({preventScroll: true}); return; } const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); $('pick').querySelector('button')?.focus({preventScroll: true}); } });
+$('groups').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); svg.scrollIntoView({block: 'nearest'}); } });
 
 /* ---------- Headline ---------- */
 const headline = () => {
@@ -706,8 +715,8 @@ const fixUI = () => {
   $('done').innerHTML = D.length ? `<h3>Names you joined</h3><ul>${D.map(([k, to]) => `<li><span>${esc(fixNames[k] || k)} counts as <b>${esc(to)}</b></span><button type="button" data-undo="${esc(k)}">Undo</button></li>`).join('')}</ul>` : '';
 };
 const refresh = () => {
-  keep(); const was = sel?.name, at = min, wide = [...open]; load(library); wide.forEach(x => open.add(x)); lists(); setMin(at); draw(); title();
-  const a = data.artists.find(a => a.name === was); if (a) show(a);
+  keep(); const was = sel?.name, held = lock?.name, at = min, wide = [...open]; load(library); wide.forEach(x => open.add(x)); lists(); setMin(at); draw(); title();
+  const by = n => data.artists.find(a => n && spell(a.name) === (fixes[spell(n)] ? spell(fixes[spell(n)]) : spell(n))), a = by(held) || by(was); if (by(held)) lock = a; if (a) show(a);
 };
 const joinNames = (from, to) => { const k = spell(from); if (k === spell(to)) return false; fixes[k] = to; fixNames[k] = from; if (fixes[spell(to)] && spell(fixes[spell(to)]) === k) delete fixes[spell(to)]; refresh(); return true; };
 $('join').addEventListener('submit', e => {
@@ -727,7 +736,7 @@ $('fix').addEventListener('click', e => {
 /* ---------- Loading ---------- */
 const setMin = v => { min = +v; $('min').value = v; $('minv').textContent = v; };
 const load = lib => {
-  library = lib; data = analyze(lib); sel = null;  open.clear(); $('find').value = '';
+  library = lib; data = analyze(lib); sel = lock = null;  open.clear(); $('find').value = '';
   setMin(data.artists.filter(a => a.plays >= 15).length >= 20 ? 15 : 3);
   $('names').innerHTML = [...data.artists].sort((a, b) => b.plays - a.plays).slice(0, 1500).map(a => `<option value="${esc(a.name)}">`).join('');
   $('nums').innerHTML = [[fmt(data.total/36e5), 'hours listened'], [fmt(data.count), data.count === 1 ? 'song in the library' : 'songs in the library'], [fmt(data.artists.length), data.artists.length === 1 ? 'artist' : 'different artists'], [fmt(data.half), data.half === 1 ? 'artist makes up half of the listening' : 'artists make up half of the listening']].map(n => `<div><b>${n[0]}</b>${n[1]}</div>`).join('');
@@ -750,7 +759,7 @@ const take = async file => {
 $('file').addEventListener('change', e => { take(e.target.files[0]); e.target.value = ''; });
 $('sample').addEventListener('click', () => { own = false; second = null; $('vsay').textContent = ''; load(sampleLibrary()); $('sample').hidden = true; say('Showing sample data, with made-up artists and songs.'); });
 $('min').addEventListener('input', e => { setMin(e.target.value); draw(); title(); if (sel) show(sel); });
-$('find').addEventListener('input', e => { const k = spell(e.target.value), a = k && data.artists.find(a => spell(a.name) === k); if (a) show(a, true); });
+$('find').addEventListener('input', e => { const k = spell(e.target.value), a = k && data.artists.find(a => spell(a.name) === k); if (a) hold(a); });
 addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) document.body.classList.add('over'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
 addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); take(e.dataTransfer.files[0]); });
