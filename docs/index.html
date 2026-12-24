@@ -5,9 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Play or Skip</title>
 <meta name="description" content="Drop in your Apple Music library file and see which artists you love, which you skip, and the songs you forgot about.">
+<link rel="canonical" href="https://mike02ike.github.io/Music/">
 <meta property="og:title" content="Play or Skip">
-<meta property="og:description" content="Which artists do you love, and which do you just skip? Find out from your Apple Music library.">
+<meta property="og:description" content="Which artists do you love, and which do you just skip? Find out from your Apple Music library, and compare with a friend.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://mike02ike.github.io/Music/">
+<meta property="og:image" content="https://mike02ike.github.io/Music/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A four-color chart of made-up artists, sorted by how often they are played and skipped">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@400;600;700&display=swap">
 <style>
@@ -23,6 +30,7 @@ p{margin:0;max-width:66ch}
 button,.file{font:700 16px Figtree,system-ui,sans-serif;min-height:46px;padding:10px 20px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
 .file{background:var(--ink);color:var(--bg)}
 :focus-visible,.file:focus-within{outline:3px solid var(--red);outline-offset:3px}
+button:disabled{opacity:.45;cursor:not-allowed}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -36,7 +44,7 @@ button,.file{font:700 16px Figtree,system-ui,sans-serif;min-height:46px;padding:
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 #status{font-weight:600}#status.bad{color:light-dark(#b3240a,#ff9a80)}
 #picbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}#picbar p{flex:1 1 320px;font-size:14px;color:var(--soft)}
-details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:700;min-height:32px}
+details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:700;min-height:44px;padding-block:9px}
 ol{margin:8px 0 0;padding-left:22px}li{margin:5px 0}
 body.over{outline:8px solid var(--red);outline-offset:-8px}
 </style>
@@ -74,15 +82,17 @@ input[type=search]{font:16px Figtree,system-ui,sans-serif;min-height:44px;paddin
 input[type=range]{height:44px;width:200px;accent-color:var(--red)}
 #pick{flex:1 1 340px;font-size:17px;min-height:80px}
 #pick b{font-size:20px}
+.twins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:15px}.twins button{min-height:40px;padding:4px 12px;font-size:15px;font-weight:600}
 .note{color:var(--soft);font-size:14px;margin-top:12px}
 </style>
+<main>
 <section class="quad" aria-label="Play count versus skip rate by artist"><svg id="plot" role="img" aria-label="Every artist placed by how often you play them and how often you skip them"></svg></section>
 <style>
 .groups{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:26px}
 .groups section{background:var(--c);color:var(--dark);padding:16px}
 .groups h2{font-size:18px}.groups p{font-size:14px;margin:6px 0 8px}
 .groups button{display:flex;width:100%;justify-content:space-between;gap:8px;border:0;border-top:1px solid #1b131040;padding:8px 0;min-height:44px;color:inherit;font-weight:600;font-size:15px;text-align:left}
-.groups button span{overflow-wrap:anywhere}.groups button:hover{text-decoration:underline}
+.groups button:focus-visible{outline-color:var(--dark)}.groups button span{overflow-wrap:anywhere}.groups button:hover{text-decoration:underline}
 @media(max-width:1000px){.groups{grid-template-columns:1fr 1fr}}@media(max-width:480px){.groups{gap:10px}.groups section{padding:12px}.groups h2{font-size:16px}}
 </style>
 <div class="band" style="padding-block:18px 8px"><div class="in">
@@ -91,7 +101,7 @@ input[type=range]{height:44px;width:200px;accent-color:var(--red)}
     <label for="find">Find an artist<input type="search" id="find" list="names" autocomplete="off"></label><datalist id="names"></datalist>
     <label for="min"><span>Only artists with <output id="minv">15</output>+ plays</span><input type="range" id="min" min="3" max="60" value="15"></label>
   </div>
-  <p class="note">Tap or hover over a dot for details. The dividing lines are your own middle artist, so "skipped" means more than usual for you<span id="usual"></span>. Both scales are stretched to give each group room.</p>
+  <p class="note">Tap or hover over a dot for details. Some artists share a dot, so click it again to see the next one. The dividing lines are your own middle artist, so "skipped" means more than usual for you<span id="usual"></span>. Both scales are stretched to give each group room.</p>
   <div class="groups" id="groups"></div>
 </div></div>
 
@@ -114,7 +124,28 @@ input[type=range]{height:44px;width:200px;accent-color:var(--red)}
 footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
 </style>
 <section class="band"><div class="in nums" id="nums"></div></section>
-<main class="band" style="padding-top:8px"><div class="in two" id="lists"></div></main>
+<div class="band" style="padding-top:8px"><div class="in two" id="lists"></div></div>
+<style>
+#vs{background:var(--blue);color:var(--dark)}
+#vs button,#vs .file{border-color:var(--dark);color:var(--dark)}#vs .file{background:var(--dark);color:#fff}
+#vs>.in>p{margin:8px 0 16px}#vs .fine{font-size:14px;margin-top:12px}#vsay{font-weight:600}
+#vsout{margin-top:26px}#vsout h3{font:400 clamp(22px,3vw,30px)/1.1 "Dela Gothic One",Impact,sans-serif;margin:0 0 8px;text-wrap:balance}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px 36px;margin-top:20px}
+.vgrid h4{font-size:18px;margin:0 0 6px}.vgrid ul{list-style:none;margin:0;padding:0}.vgrid li{border-top:1px solid #1b131040;margin:0;padding:8px 0}.vgrid li span{display:block;overflow-wrap:anywhere;font-weight:600}.vgrid small{font-size:14px}
+#vs :focus-visible,#vs .file:focus-within{outline-color:var(--dark)}
+</style>
+<section class="band" id="vs"><div class="in">
+  <h2>Compare with a friend, or with your past self</h2>
+  <p>Add a friend's Library.xml to see what you share, what you'd fight over, and what to play each other. Or add an older export of your own to see what changed.</p>
+  <div class="row">
+    <label class="file">Add a second Library.xml<input type="file" id="file2" accept=".xml,text/xml"></label>
+    <button id="demo" type="button">Try it with a made-up friend</button>
+    <button id="vsoff" type="button" hidden>Clear</button>
+    <span id="vsay" role="status"></span>
+  </div>
+  <p class="fine">Your friend exports theirs the same way you did, then sends it to you. Both files are read inside this page and never uploaded.</p>
+  <div id="vsout"></div>
+</div></section>
 <style>
 #fix{border-top:1px solid var(--line)}
 #fix form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0}
@@ -132,6 +163,7 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
   </form>
   <div id="maybe"></div><div id="done"></div>
 </div></section>
+</main>
 <footer class="band"><div class="in"><p>Not affiliated with Apple or Deezer. Your library stays in this browser tab and is gone when you close it. Only the name fixes you make are remembered, in this browser.</p></div></footer>
 
 <script>
@@ -140,6 +172,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => Math.round(n).toLocaleString();
 const pct = n => Math.round(n * 100) + '%';
+const many = (n, one, more = one + 's') => `${fmt(n)} ${Math.round(n) === 1 ? one : more}`;
 const share = n => n > 0 && n < .01 ? 'under 1%' : pct(n);
 
 /* ---------- Artist names (same rules as the notebook) ---------- */
@@ -167,7 +200,7 @@ const credits = (artist, name) => {
   const out = splitArtists(artist);
   for (const m of name.matchAll(FEAT)) out.push(...splitArtists(m[1] || m[2]));
   const near = new Set(out.map(spell));
-  return [...new Set(out.map(a => { const n = NEARBY[a.toLowerCase()]; return n && near.has(spell(n[1])) ? n[0] : a; }))];
+  return [...new Set(out.map(a => { const n = Object.hasOwn(NEARBY, a.toLowerCase()) && NEARBY[a.toLowerCase()]; return n && near.has(spell(n[1])) ? n[0] : a; }))];
 };
 // Ignore capitals, accents and punctuation when matching spellings, and read "Ma$e" as "Mase"
 const spell = s => s.toLowerCase().replace(/(?<=\p{L})\$|\$(?=\p{L})/gu, 's').normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '') || s;
@@ -194,7 +227,7 @@ const findBands = songs => {
 };
 
 /* ---------- Genres ---------- */
-const GENRES = {};
+const GENRES = Object.create(null);
 for (const [to, from] of Object.entries({
   'Hip-Hop/Rap':'Rap|Hip-Hop|Gangsta Rap|Alternative Rap|Hip Hop/Rap|Dirty South|Hardcore Rap|Hip Hop|Hip-hop|Trap',
   'R&B/Soul':'Soul|R&B|Contemporary R&B|Neo-Soul','EDM':'Electronic|Electronica|Dance|House|Techno|Trance|Dubstep','Alternative':'Alt. Rock|Indie Rock|Singer/Songwriter|Punk|Grunge|Alternative & Punk|Indie','Country':'Contemporary Country|Traditional Country|Country & Folk',
@@ -227,15 +260,15 @@ const readLibrary = text => {
     const t = pairs(d), s = k => t[k] ? t[k].textContent : '', n = k => Number(s(k)) || 0;
     if (!s('Name') || !s('Artist')) continue;
     if (['Podcast', 'Movie', 'TV Show', 'Audiobook', 'iTunesU'].some(k => t[k]?.tagName === 'true') || /^(podcasts?|audiobooks?|books & spoken|voice memos?)$/i.test(s('Genre'))) { left++; continue; } // not music
-    songs.push({name: s('Name'), artist: s('Artist'), genre: s('Genre') || 'Unknown', plays: n('Play Count'), skips: n('Skip Count'), ms: n('Total Time'), last: s('Play Date UTC') ? new Date(s('Play Date UTC')) : null, added: s('Date Added') ? new Date(s('Date Added')) : null, year: n('Year'), album: s('Album'), albumArtist: s('Album Artist') || s('Artist')});
+    songs.push({id: s('Persistent ID'), name: s('Name'), artist: s('Artist'), genre: s('Genre') || 'Unknown', plays: n('Play Count'), skips: n('Skip Count'), ms: n('Total Time'), last: s('Play Date UTC') ? new Date(s('Play Date UTC')) : null, added: s('Date Added') ? new Date(s('Date Added')) : null, year: n('Year'), album: s('Album'), albumArtist: s('Album Artist') || s('Artist')});
   }
   return {songs, left, date: top.Date ? new Date(top.Date.textContent) : new Date()};
 };
 
 /* ---------- Name fixes made by the viewer, remembered in this browser ---------- */
-let fixes = {}, ignored = [];
-try { const v = JSON.parse(localStorage.getItem('play-or-skip-names') || '{}'); fixes = v.fixes || {}; ignored = v.ignored || []; } catch {}
-const keep = () => { try { localStorage.setItem('play-or-skip-names', JSON.stringify({fixes, ignored})); } catch {} };
+let fixes = Object.create(null), fixNames = Object.create(null), ignored = [];
+try { const v = JSON.parse(localStorage.getItem('play-or-skip-names') || '{}'); Object.assign(fixes, v.fixes); Object.assign(fixNames, v.names); ignored = v.ignored || []; } catch {}
+const keep = () => { try { localStorage.setItem('play-or-skip-names', JSON.stringify({fixes, names: fixNames, ignored})); } catch {} };
 const words = s => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/).filter(Boolean);
 const oneOff = (a, b) => { // same except for one added, dropped or changed letter
   if (a === b || Math.abs(a.length - b.length) > 1) return false;
@@ -266,6 +299,9 @@ const score = (p, k, z = 1.96) => { // Wilson score: a good play/skip ratio, bac
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2; };
 const tally = (map, key, make) => { let v = map.get(key); if (!v) map.set(key, v = make()); return v; };
 
+// Start strict. If that leaves fewer than 5 results, loosen a step at a time for smaller libraries.
+const loosen = (steps, find) => { let last; for (const cut of steps) { last = {cut, list: find(cut)}; if (last.list.length >= 5) return last; } return last; };
+
 const analyze = ({songs, date}) => {
   const bands = findBands(songs), lists = songs.map(s => credits(s.artist, s.name)), counts = new Map(), genreOf = usualGenres(songs, lists);
   lists.flat().forEach(a => counts.set(a, (counts.get(a) || 0) + 1));
@@ -293,7 +329,7 @@ const analyze = ({songs, date}) => {
     if (s.year) { const y = Math.floor(s.year / 10) * 10; decades.set(y, (decades.get(y) || 0) + time); }
     if (s.album) { const by = splitArtists(s.albumArtist)[0] || s.artist, who = best.get(spell(by)) || by, v = tally(albums, spell(who) + '\u0000' + s.album, () => ({name: s.album, artist: who, tracks: 0, plays: 0})); v.tracks++; v.plays += s.plays; }
     const months = s.added ? Math.floor((date - s.added) / 864e5) / 30.44 : 0;
-    if (months >= 3 && s.plays >= 10) repeat.push({name: s.name, artist: s.artist, plays: s.plays, rate: s.plays / months});
+    if (months >= 3 && s.plays >= 3) repeat.push({name: s.name, artist: s.artist, plays: s.plays, rate: s.plays / months});
   });
   for (const v of artists.values()) {
     v.rate = v.plays + v.skips ? v.skips / (v.plays + v.skips) : 0;
@@ -302,22 +338,24 @@ const analyze = ({songs, date}) => {
   }
   let half = 0, run = 0;
   for (const t of [...main.values()].sort((a, b) => b - a)) { if (run >= total / 2) break; run += t; half++; }
-  const year = 365 * 864e5;
+  const year = 365 * 864e5, all = [...titles.values()];
+  const skippedBy = loosen([10, 5], c => all.filter(t => t.plays + t.skips >= c && t.skips).map(t => ({...t, rate: t.skips / (t.plays + t.skips)})).sort((x, y) => y.rate - x.rate || y.skips - x.skips));
+  const forgottenBy = loosen([30, 20, 10, 5], c => songs.filter(s => s.plays >= c && s.last && date - s.last >= year + 864e5).sort((x, y) => y.plays - x.plays));
+  const repeatBy = loosen([10, 5, 3], c => repeat.filter(s => s.plays >= c).sort((x, y) => y.rate - x.rate));
+  const albumsBy = loosen([5, 3], c => [...albums.values()].filter(a => a.tracks >= c && a.plays).map(a => ({...a, each: a.plays / a.tracks})).sort((x, y) => y.each - x.each));
   return {
     bands, artists: [...artists.values()], half, total, count: songs.length, credits: main.size,
     pairs: [...pairs.values()].filter(p => p.plays).sort((x, y) => y.plays - x.plays),
-    skipped: [...titles.values()].filter(t => t.plays + t.skips >= 10 && t.skips).map(t => ({...t, rate: t.skips / (t.plays + t.skips)})).sort((x, y) => y.rate - x.rate || y.skips - x.skips),
-    forgotten: songs.filter(s => s.plays >= 30 && s.last && date - s.last >= year + 864e5).sort((x, y) => y.plays - x.plays),
-    repeat: repeat.sort((x, y) => y.rate - x.rate),
-    albums: [...albums.values()].filter(a => a.tracks >= 5 && a.plays).map(a => ({...a, each: a.plays / a.tracks})).sort((x, y) => y.each - x.each),
+    skipped: skippedBy.list, forgotten: forgottenBy.list, repeat: repeatBy.list, albums: albumsBy.list,
+    cuts: {skipped: skippedBy.cut, forgotten: forgottenBy.cut, repeat: repeatBy.cut, albums: albumsBy.cut},
     decades: [...decades].map(([y, time]) => ({name: y + 's', time})).filter(d => d.time).sort((x, y) => y.name.localeCompare(x.name)),
     genres: [...genres].map(([name, time]) => ({name, time})).sort((x, y) => y.time - x.time),
   };
 };
 
 /* ---------- Sample data (invented) ---------- */
-const sampleLibrary = () => {
-  let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, of = a => a[Math.floor(r() * a.length)];
+const sampleLibrary = (start = 11) => {
+  let seed = start; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, of = a => a[Math.floor(r() * a.length)];
   const A = ['Velvet','Paper','Neon','Lazy','Copper','Midnight','Plastic','Golden','Static','Hollow','Sugar','Concrete','Electric','Quiet'], B = ['Pelicans','Parade','Motel','Satellites','Orchard','Kid','Avenue','Tigers','Radio','Weather'];
   const C = ['Porch Light','Slow Elevator','Two Left Shoes','Parking Lot','Honey Tax','Wrong Bus','Cold Pizza','Sunroof','Voicemail','Late Checkout','Big Umbrella','Cul-de-sac','Tan Lines','Rearview','Extra Cheese','Night Shift'];
   const G = ['Hip-Hop/Rap','Pop','Alternative','R&B/Soul','EDM','Country','Rock'], date = new Date(2026, 11, 1), songs = [];
@@ -340,8 +378,8 @@ let data, plotted = {dots: []}, sel = null, min = 15, own = false;
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 
 // Sort artists into the four groups around the middle artist
-const group = () => {
-  const list = data.artists.filter(a => a.plays >= min);
+const group = (artists = data.artists, least = min) => {
+  const list = artists.filter(a => a.plays >= least);
   if (list.length < 4) return null;
   const mx = median(list.map(a => a.plays)), rates = list.map(a => a.rate), some = rates.filter(Boolean);
   // With few skips the middle can be 0%. Then any skipping at all counts as "skipped".
@@ -404,7 +442,7 @@ const draw = () => {
   if (!data) return;
   const w = svg.clientWidth, h = Math.round(Math.min(740, Math.max(500, w * .56))), g = group();
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.style.height = h + 'px';
-  groups(g);
+  groups(g); $('card').disabled = !g;
   if (!g) { plotted = {dots: []}; svg.innerHTML = `<rect width="${w}" height="${h}" fill="#ffcf33"/><text x="${w/2}" y="${h/2}" text-anchor="middle" font-size="17" font-weight="700">${min > 3 ? 'Not enough artists. Lower the play minimum.' : 'Not enough played artists for this chart.'}</text>`; return; }
   const p = plotted = layout(g, w, h);
   svg.innerHTML = p.rects.map(b => `<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="${b[4]}"/>`).join('')
@@ -420,25 +458,31 @@ const ring = tag => {
   let out = `<circle cx="${d.x}" cy="${d.y}" r="${d.r + 3}" fill="${DARK}" stroke="#fff" stroke-width="3"/>`;
   if (tag) {
     pen.font = `700 16px ${BODY}`;
-    const t = clip(d.a.name, 30), wd = pen.measureText(t).width + 20, x = Math.max(6, Math.min(plotted.w - wd - 6, d.x - wd/2)), y = d.y > 80 ? d.y - d.r - 44 : d.y + d.r + 12;
+    const extra = sameSpot(d.a).length, t = clip(d.a.name, 26) + (extra ? ` and ${extra} more` : ''), wd = pen.measureText(t).width + 20, x = Math.max(6, Math.min(plotted.w - wd - 6, d.x - wd/2)), y = d.y > 80 ? d.y - d.r - 44 : d.y + d.r + 12;
     out += `<rect x="${x}" y="${y}" width="${wd}" height="32" fill="${DARK}"/><text x="${x+10}" y="${y+21}" font-size="16" font-weight="700" style="fill:#fff">${esc(t)}</text>`;
   }
   g.innerHTML = out;
 };
+const sameSpot = a => { const d = plotted.dots.find(d => d.a === a); return d ? plotted.dots.filter(o => o !== d && Math.hypot(o.x - d.x, o.y - d.y) < 2).map(o => o.a) : []; };
 const hours = ms => { const h = ms / 36e5; return h >= 10 ? fmt(h) + ' h' : h >= 1 ? h.toFixed(1) + ' h' : Math.round(ms / 6e4) + ' min'; };
 let pickTimer;
 const show = (a, tag) => {
   sel = a; ring(tag);
   if (!a) { $('pick').textContent = ''; return; }
-  const low = a.plays < min ? ' Below your play minimum, so not on the chart.' : '';
+  const twins = sameSpot(a), low = a.plays < min ? ' Below your play minimum, so not on the chart.' : '';
   $('pick').className = pics ? 'has' : '';
-  $('pick').innerHTML = `${pics ? spot('artist', a.name) : ''}<span><b>${esc(a.name)}</b><br>${fmt(a.plays)} plays, skipped ${pct(a.rate)} of the time, ${hours(a.time)} of listening.${a.best.length ? ` Best songs for you: ${a.best.slice(0, 3).map(t => esc(t.name)).join('; ')}.` : ''}${low}</span>`;
+  $('pick').innerHTML = `${pics ? spot('artist', a.name) : ''}<span><b>${esc(a.name)}</b><br>${many(a.plays, 'play')}, skipped ${pct(a.rate)} of the time, ${hours(a.time)} of listening.${a.best.length ? ` Best songs for you: ${a.best.slice(0, 3).map(t => esc(t.name)).join('; ')}.` : ''}${low}${twins.length ? `<span class="twins">Same spot on the chart: ${twins.slice(0, 8).map(t => `<button type="button" data-a="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</span>` : ''}</span>`;
   clearTimeout(pickTimer); pickTimer = setTimeout(() => fill($('pick')), tag ? 450 : 0); // wait, so sweeping across dots doesn't look up everyone
 };
+let tapped = null;
 const near = e => {
   const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let found = null, dist = 26;
   for (const d of plotted.dots) { const q = Math.hypot(d.x - x, d.y - y); if (q < dist) { dist = q; found = d; } }
-  if (found) show(found.a, true); else ring();
+  if (!found) { ring(); return; }
+  const here = sel && (found.a === sel || sameSpot(sel).includes(found.a)); // already on this spot
+  if (e.type === 'click' && here && tapped === sel) { const all = [found.a, ...sameSpot(found.a)]; show(all[(all.indexOf(sel) + 1) % all.length], true); } // click again for the next artist
+  else if (!here) show(found.a, true); else ring(true);
+  if (e.type === 'click') tapped = sel;
 };
 svg.addEventListener('pointermove', near); svg.addEventListener('click', near); svg.addEventListener('pointerleave', () => ring());
 
@@ -446,10 +490,11 @@ svg.addEventListener('pointermove', near); svg.addEventListener('click', near); 
 const groups = g => {
   $('usual').textContent = g ? ` (about ${pct(g.my)} of the time)` : '';
   $('groups').innerHTML = !g ? '' : [3, 1, 2, 0].map(i => {
-    const set = g.sets[i], often = i % 2 ? `Played ${fmt(Math.ceil(g.mx))} times or more` : `Played fewer than ${fmt(Math.ceil(g.mx))} times`;
-    return `<section style="--c:${QUADS[i][1]}"><h2>${esc(QUADS[i][0])}</h2><p>${often}, skipped ${i < 2 ? 'more' : 'less'} than usual for you. ${fmt(set.length)} ${set.length === 1 ? 'artist' : 'artists'}.</p>${set.slice(0, 6).map(a => `<button type="button" data-a="${esc(a.name)}"><span>${esc(a.name)}</span>${pct(a.rate)}</button>`).join('')}</section>`;
+    const set = g.sets[i], often = i % 2 ? `Played ${many(Math.ceil(g.mx), 'time')} or more` : `Played fewer than ${many(Math.ceil(g.mx), 'time')}`;
+    return `<section style="--c:${QUADS[i][1]}"><h2>${esc(QUADS[i][0])}</h2><p>${often}, skipped ${i < 2 ? 'more' : 'less'} than usual for you. ${many(set.length, 'artist')}.</p>${set.slice(0, 6).map(a => `<button type="button" data-a="${esc(a.name)}"><span>${esc(a.name)}</span>${pct(a.rate)}</button>`).join('')}</section>`;
   }).join('');
 };
+$('pick').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { show(data.artists.find(a => a.name === b.dataset.a), true); $('pick').querySelector('button')?.focus({preventScroll: true}); } });
 $('groups').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { show(data.artists.find(a => a.name === b.dataset.a), true); svg.scrollIntoView({block: 'nearest'}); } });
 
 /* ---------- Headline ---------- */
@@ -461,7 +506,7 @@ const headline = () => {
 const title = () => {
   const f = own && headline();
   $('title').textContent = !own ? 'Which artists do you love, and which do you just skip?' : !f ? "Here's how you listen." : f.skip ? `You love ${f.love.name}. You keep skipping ${f.skip.name}.` : `You love ${f.love.name}.`;
-  $('lede').textContent = !own ? "Drop in your Apple Music library file to find out. The file is read inside this page and never uploaded." : !f ? 'Your numbers are below.' : `You let ${f.love.name} play ${pct(1 - f.love.rate)} of the time over ${fmt(f.love.plays)} plays.${f.skip ? ` You still play ${f.skip.name} a lot, but skip ${pct(f.skip.rate)} of the time.` : ''}`;
+  $('lede').textContent = !own ? "Drop in your Apple Music library file to find out. The file is read inside this page and never uploaded." : !f ? 'Your numbers are below.' : `You let ${f.love.name} play ${pct(1 - f.love.rate)} of the time over ${many(f.love.plays, 'play')}.${f.skip ? ` You still play ${f.skip.name} a lot, but skip ${pct(f.skip.rate)} of the time.` : ''}`;
 };
 
 /* ---------- Picture to save ---------- */
@@ -487,17 +532,19 @@ const picture = () => {
   x.font = `400 30px ${TITLE}`; x.fillText('Top artists', 50, 1046);
   const five = [...data.artists].sort((a, b) => b.time - a.time).slice(0, 5);
   five.forEach((a, i) => { const y = 1092 + i * 40; x.font = `600 27px ${BODY}`; x.textAlign = 'start'; x.fillText(clip(a.name, 28), 50, y); x.fillStyle = '#ff6a45'; x.fillRect(470, y - 20, 420 * a.time / (five[0].time || 1), 22); x.fillStyle = DARK; x.textAlign = 'end'; x.fillText(hours(a.time), W - 50, y); });
-  x.textAlign = 'start'; x.font = `600 23px ${BODY}`; x.fillText(`Play or Skip: ${fmt(data.total / 36e5)} hours, ${fmt(data.count)} songs, ${fmt(data.artists.length)} artists`, 50, H - 32);
+  x.textAlign = 'start'; x.font = `600 23px ${BODY}`; x.fillText(`Play or Skip: ${fmt(data.total / 36e5)} hours, ${many(data.count, 'song')}, ${many(data.artists.length, 'artist')}`, 50, H - 32);
   return new Promise(done => c.toBlob(done, 'image/png'));
+};
+const saveFile = async (filename, blob) => {
+  if (saver) return saver.save({filename, data: blob});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 let saver = null; // inside Claude the page saves through its own dialog; on a normal website, a plain download
 if (window.claude?.use) { $('card').hidden = true; window.claude.use('downloads').then(d => { if (d) { saver = d; $('card').hidden = false; } }).catch(() => {}); }
 $('card').addEventListener('click', async () => {
   const b = $('card'), was = b.textContent;
   try {
-    const blob = await picture();
-    if (saver) await saver.save({filename: 'play-or-skip.png', data: blob});
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'play-or-skip.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    await saveFile('play-or-skip.png', await picture());
     b.textContent = 'Saved';
   } catch { b.textContent = 'Not saved'; }
   setTimeout(() => b.textContent = was, 1800);
@@ -569,16 +616,16 @@ const open = new Set();
 const copies = () => { const song = s => `${s.name} - ${s.artist}`; return {
   repeat: ['songs', data.repeat.map(song)], forgotten: ['songs', data.forgotten.map(song)], skipped: ['songs', data.skipped.map(song)],
   albums: ['albums', data.albums.map(song)], artists: ['artists', [...data.artists].filter(a => a.time).sort((a, b) => b.time - a.time).map(a => a.name)], pairs: ['duos', data.pairs.map(p => `${p.a} + ${p.b}`)] }; };
-const copyLabel = id => { const [what, all] = copies()[id], n = id === 'forgotten' ? all.length : Math.min(50, all.length); return `Copy ${n < all.length ? 'top' : 'all'} ${n} ${what}`; };
+const copyLabel = id => { const [what, all] = copies()[id], n = id === 'forgotten' ? all.length : Math.min(50, all.length); return n === 1 ? `Copy 1 ${what.slice(0, -1)}` : `Copy ${n < all.length ? 'top' : 'all'} ${n} ${what}`; };
 const lists = () => {
   const month = d => d.toLocaleDateString(undefined, {month: 'short', year: 'numeric'});
   const L = [
     ['artists', 'Top artists', 'By listening time, including songs they are featured on.', 'red', [...data.artists].sort((a, b) => b.time - a.time).filter(a => a.time).map(a => [a.name, '', a.time, hours(a.time), ['artist', a.name]])],
-    ['albums', 'Albums you play the most', 'Average plays per song, for albums with 5 or more songs in the library.', 'yel', data.albums.map(a => [a.name, a.artist, a.each, a.each.toFixed(1) + ' plays', ['album', a.name, a.artist]])],
-    ['repeat', 'On repeat', 'Plays per month since you added the song. This is where newer favorites show up.', 'pink', data.repeat.map(s => [s.name, s.artist, s.rate, s.rate.toFixed(1) + ' a month'])],
-    ['forgotten', 'Forgotten favorites', '30 or more plays, but none in over a year.', 'blue', data.forgotten.map(s => [s.name, `${s.artist}, last played ${month(s.last)}`, s.plays, fmt(s.plays) + ' plays'])],
-    ['skipped', "Songs you can't get through", 'Skipped most often, out of songs started 10 or more times.', 'red', data.skipped.map(s => [s.name, s.artist, s.rate, `${pct(s.rate)} skipped`])],
-    ['pairs', 'Best duos', 'Plays of songs that credit both artists. Some labels and groups count as artists.', 'yel', data.pairs.map(p => [`${p.a} + ${p.b}`, '', p.plays, fmt(p.plays) + (p.plays === 1 ? ' play' : ' plays')])],
+    ['albums', 'Albums you play the most', `Average plays per song, for albums with ${data.cuts.albums} or more songs in the library.`, 'yel', data.albums.map(a => [a.name, a.artist, a.each, a.each.toFixed(1) + ' plays', ['album', a.name, a.artist]])],
+    ['repeat', 'On repeat', `Plays per month since you added the song, with at least ${data.cuts.repeat} plays. This is where newer favorites show up.`, 'pink', data.repeat.map(s => [s.name, s.artist, s.rate, s.rate.toFixed(1) + ' a month'])],
+    ['forgotten', 'Forgotten favorites', `${data.cuts.forgotten} or more plays, but none in over a year.`, 'blue', data.forgotten.map(s => [s.name, `${s.artist}, last played ${month(s.last)}`, s.plays, fmt(s.plays) + ' plays'])],
+    ['skipped', "Songs you can't get through", `Skipped most often, out of songs started ${data.cuts.skipped} or more times.`, 'red', data.skipped.map(s => [s.name, s.artist, s.rate, `${pct(s.rate)} skipped`])],
+    ['pairs', 'Best duos', 'Plays of songs that credit both artists. Some labels and groups count as artists.', 'yel', data.pairs.map(p => [`${p.a} + ${p.b}`, '', p.plays, many(p.plays, 'play')])],
     ['genres', 'Genres', 'By listening time. Similar genres are grouped.', 'pink', data.genres.filter(g => g.time).map(g => [g.name, '', g.time, `${hours(g.time)}, ${share(g.time / data.total)}`])],
     ['decades', 'Decades', 'By listening time and release year. Remasters may count as newer.', 'blue', data.decades.map(d => [d.name, '', d.time, `${hours(d.time)}, ${share(d.time / data.total)}`])],
   ];
@@ -596,15 +643,68 @@ $('lists').addEventListener('click', async e => {
 });
 $('lists').addEventListener('click', e => { const id = e.target.dataset.id; if (!id) return; open.has(id) ? open.delete(id) : open.add(id); lists(); document.querySelector(`[data-id="${id}"]`)?.focus({preventScroll: true}); });
 
+/* ---------- Compare two libraries ---------- */
+let second = null; // the other library
+// Same person? Their songs carry the same ids in every export.
+const sameLibrary = (a, b) => { const ids = new Set(a.songs.map(s => s.id).filter(Boolean)), n = b.songs.filter(s => ids.has(s.id)).length; return n >= 3 && n >= Math.min(ids.size, b.songs.length) * .3; };
+
+const friends = (mine, theirs) => {
+  const side = list => {
+    const least = list.filter(a => a.plays >= 15).length >= 20 ? 15 : 3, g = group(list, least), sum = list.reduce((t, a) => t + a.time, 0) || 1, m = new Map();
+    for (const a of list) { const k = spell(a.name), v = m.get(k); if (!v || a.plays > v.plays) m.set(k, {...a, share: a.time / sum, love: !!g && a.plays >= g.mx && a.rate < g.my, skip: !!g && a.plays + a.skips >= 5 && a.rate >= g.my}); }
+    return m;
+  };
+  const A = side(mine), B = side(theirs), both = [...A].filter(([k]) => B.has(k)).map(([k, a]) => ({name: a.name, a, b: B.get(k)}));
+  const rank = (l, f) => l.sort((x, y) => f(y) - f(x)).slice(0, 6), played = both.filter(x => x.a.plays && x.b.plays);
+  const only = (X, Y) => rank([...X].filter(([k, x]) => x.love && !(Y.get(k)?.plays > 2)).map(([, x]) => x), x => x.plays);
+  return {
+    overlap: both.reduce((t, x) => t + Math.min(x.a.share, x.b.share), 0), shared: played.length,
+    love: rank(played.filter(x => x.a.love && x.b.love), x => Math.min(x.a.share, x.b.share)),
+    iLove: rank(both.filter(x => x.a.love && x.b.skip), x => x.a.share * x.b.rate), theyLove: rank(both.filter(x => x.b.love && x.a.skip), x => x.b.share * x.a.rate),
+    forMe: only(B, A), forThem: only(A, B),
+  };
+};
+const between = (one, two) => {
+  const [old, now] = one.date <= two.date ? [one, two] : [two, one], key = s => s.id || s.artist + '\u0000' + s.name, before = new Map(old.songs.map(s => [key(s), s]));
+  const songs = now.songs.map(s => { const b = before.get(key(s)); return {...s, plays: Math.max(0, s.plays - (b?.plays || 0)), skips: Math.max(0, s.skips - (b?.skips || 0))}; });
+  const moved = songs.filter(s => s.plays || s.skips);
+  return {old, now, added: now.songs.filter(s => !before.has(key(s))).length, songs: moved, sum: moved.some(s => s.plays) ? analyze({songs: moved, date: now.date}) : null};
+};
+const vsRows = (title, rows, none) => `<section><h4>${esc(title)}</h4>${rows.length ? `<ul>${rows.map(r => `<li><span>${esc(r[0])}</span><small>${esc(r[1])}</small></li>`).join('')}</ul>` : `<p>${esc(none)}</p>`}</section>`;
+const vsDraw = () => {
+  $('vsoff').hidden = !second; $('demo').hidden = own || !!second;
+  if (!second) { $('vsout').innerHTML = ''; return; }
+  const day = d => d.toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
+  if (sameLibrary(library, second)) {
+    const d = between(library, second);
+    if (!d.sum) { $('vsout').innerHTML = `<h3>No new plays between these two exports.</h3><p>They're from ${esc(day(d.old.date))} and ${esc(day(d.now.date))}. Export again after some listening and compare then.</p>`; return; }
+    const top = [...d.sum.artists].sort((a, b) => b.time - a.time).filter(a => a.plays).slice(0, 6), songs = [...d.songs].filter(s => s.plays).sort((a, b) => b.plays - a.plays).slice(0, 6), sk = [...d.songs].filter(s => s.skips).sort((a, b) => b.skips - a.skips).slice(0, 6);
+    $('vsout').innerHTML = `<h3>${esc(hours(d.sum.total))} of listening from ${esc(day(d.old.date))} to ${esc(day(d.now.date))}</h3><p>${many(d.songs.reduce((t, s) => t + s.plays, 0), 'play')}, ${many(d.added, 'song')} added.</p><div class="vgrid">${vsRows('Top artists in that time', top.map(a => [a.name, `${many(a.plays, 'play')}, ${hours(a.time)}`]))}${vsRows('Top songs in that time', songs.map(s => [s.name, `${s.artist}, ${many(s.plays, 'play')}`]))}${vsRows('Most skipped in that time', sk.map(s => [s.name, `${s.artist}, ${many(s.skips, 'skip')}`]), 'No skips recorded.')}</div>`;
+    return;
+  }
+  const f = friends(data.artists, analyze(second).artists), both = x => `You: ${many(x.a.plays, 'play')}. Them: ${many(x.b.plays, 'play')}.`, clash = x => `You skip ${pct(x.a.rate)}. They skip ${pct(x.b.rate)}.`, solo = x => `${many(x.plays, 'play')}, skipped ${pct(x.rate)} of the time`;
+  $('vsout').innerHTML = `<h3>${f.shared ? `${share(f.overlap)} of your listening overlaps` : 'You have no artists in common'}</h3><p>${f.shared ? `You've both played ${many(f.shared, 'artist')}. 100% would mean you split your time between the same artists in the same way.` : 'Use the last two lists to introduce each other to something new.'}</p><div class="vgrid">${vsRows('You both love', f.love.map(x => [x.name, both(x)]), 'No shared favorites yet.')}${vsRows('You love, they skip', f.iLove.map(x => [x.name, clash(x)]), 'Nothing to fight about here.')}${vsRows('They love, you skip', f.theyLove.map(x => [x.name, clash(x)]), 'Nothing to fight about here.')}${vsRows('They should play you', f.forMe.map(x => [x.name, solo(x)]), 'You already know their favorites.')}${vsRows('You should play them', f.forThem.map(x => [x.name, solo(x)]), 'They already know your favorites.')}</div>`;
+};
+$('file2').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  $('vsay').textContent = 'Reading…'; await new Promise(r => setTimeout(r, 40));
+  try {
+    const next = readLibrary(await file.text());
+    if (!next.songs.some(s => s.plays)) throw Error('That library has no music with play counts.');
+    second = next; vsDraw(); $('vsay').textContent = own ? '' : 'Compared with the sample data. Choose your own library at the top for a real comparison.';
+  } catch (err) { $('vsay').textContent = err.message || 'That file could not be read.'; }
+});
+$('demo').addEventListener('click', () => { second = sampleLibrary(77); vsDraw(); $('vsay').textContent = 'Both sides are made up.'; });
+$('vsoff').addEventListener('click', () => { second = null; $('vsay').textContent = ''; vsDraw(); $('file2').focus(); });
+
 /* ---------- Name fixes on the page ---------- */
 let library = null;
 const fixUI = () => {
   const L = lookalikes(data.artists, data.pairs), D = Object.entries(fixes);
-  $('maybe').innerHTML = L.length ? `<h3>Could these be the same?</h3><ul>${L.map((p, i) => `<li><span><b>${esc(p.small.name)}</b> (${fmt(p.small.plays)} plays) and <b>${esc(p.big.name)}</b> (${fmt(p.big.plays)} plays)</span><button type="button" data-yes="${i}">Same artist</button><button type="button" data-no="${i}">Different</button></li>`).join('')}</ul>` : '';
+  $('maybe').innerHTML = L.length ? `<h3>Could these be the same?</h3><ul>${L.map((p, i) => `<li><span><b>${esc(p.small.name)}</b> (${many(p.small.plays, 'play')}) and <b>${esc(p.big.name)}</b> (${many(p.big.plays, 'play')})</span><button type="button" data-yes="${i}">Same artist</button><button type="button" data-no="${i}">Different</button></li>`).join('')}</ul>` : '';
   $('maybe').pairs = L;
   $('done').innerHTML = D.length ? `<h3>Names you joined</h3><ul>${D.map(([k, to]) => `<li><span>${esc(fixNames[k] || k)} counts as <b>${esc(to)}</b></span><button type="button" data-undo="${esc(k)}">Undo</button></li>`).join('')}</ul>` : '';
 };
-let fixNames = {};
 const refresh = () => {
   keep(); const was = sel?.name, at = min, wide = [...open]; load(library); wide.forEach(x => open.add(x)); lists(); setMin(at); draw(); title();
   const a = data.artists.find(a => a.name === was); if (a) show(a);
@@ -621,7 +721,7 @@ $('fix').addEventListener('click', e => {
   const d = e.target.dataset, L = $('maybe').pairs || [];
   if (d.yes) { const p = L[d.yes]; joinNames(p.small.name, p.big.name); }
   else if (d.no) { ignored.push(L[d.no].id); keep(); fixUI(); }
-  else if (d.undo) { delete fixes[d.undo]; refresh(); }
+  else if (d.undo) { delete fixes[d.undo]; delete fixNames[d.undo]; refresh(); }
 });
 
 /* ---------- Loading ---------- */
@@ -630,9 +730,9 @@ const load = lib => {
   library = lib; data = analyze(lib); sel = null;  open.clear(); $('find').value = '';
   setMin(data.artists.filter(a => a.plays >= 15).length >= 20 ? 15 : 3);
   $('names').innerHTML = [...data.artists].sort((a, b) => b.plays - a.plays).slice(0, 1500).map(a => `<option value="${esc(a.name)}">`).join('');
-  $('nums').innerHTML = [[fmt(data.total/36e5), 'hours listened'], [fmt(data.count), 'songs in the library'], [fmt(data.artists.length), 'different artists'], [fmt(data.half), data.half === 1 ? 'artist makes up half of the listening' : 'artists make up half of the listening']].map(n => `<div><b>${n[0]}</b>${n[1]}</div>`).join('');
+  $('nums').innerHTML = [[fmt(data.total/36e5), 'hours listened'], [fmt(data.count), data.count === 1 ? 'song in the library' : 'songs in the library'], [fmt(data.artists.length), data.artists.length === 1 ? 'artist' : 'different artists'], [fmt(data.half), data.half === 1 ? 'artist makes up half of the listening' : 'artists make up half of the listening']].map(n => `<div><b>${n[0]}</b>${n[1]}</div>`).join('');
   $('picbar').hidden = !own; if (!own && pics) setPics(false);
-  draw(); lists(); title(); fixUI();
+  draw(); lists(); title(); fixUI(); vsDraw();
   show([...data.artists].filter(a => a.plays >= min).sort((a, b) => b.plays - a.plays)[0] || null);
 };
 const say = (t, bad) => { $('status').textContent = t; $('status').className = bad ? 'bad' : ''; };
@@ -643,12 +743,12 @@ const take = async file => {
   try {
     const lib = readLibrary(await file.text());
     if (!lib.songs.some(s => s.plays)) throw Error('That library has no music with play counts, so there is nothing to chart.');
-    own = true; load(lib); $('sample').hidden = false; $('how').open = false;
-    say(`Showing your library: ${fmt(lib.songs.length)} songs, exported ${lib.date.toLocaleDateString()}.${lib.left ? ` Left out ${fmt(lib.left)} podcasts, shows, movies or audiobooks.` : ''}${lib.songs.some(s => s.skips) ? '' : ' This library has no skips recorded, so nothing shows as skipped.'}`);
+    if (!own) { second = null; $('vsay').textContent = ''; } own = true; load(lib); $('sample').hidden = false; $('how').open = false;
+    say(`Showing your library: ${many(lib.songs.length, 'song')}, exported ${lib.date.toLocaleDateString()}.${lib.left ? ` Left out ${fmt(lib.left)} podcasts, shows, movies or audiobooks.` : ''}${lib.songs.some(s => s.skips) ? '' : ' This library has no skips recorded, so nothing shows as skipped.'}`);
   } catch (err) { say(`${err.message || 'That file could not be read.'} Still showing ${own ? 'your last library' : 'the sample data'}.`, true); }
 };
 $('file').addEventListener('change', e => { take(e.target.files[0]); e.target.value = ''; });
-$('sample').addEventListener('click', () => { own = false; load(sampleLibrary()); $('sample').hidden = true; say('Showing sample data, with made-up artists and songs.'); });
+$('sample').addEventListener('click', () => { own = false; second = null; $('vsay').textContent = ''; load(sampleLibrary()); $('sample').hidden = true; say('Showing sample data, with made-up artists and songs.'); });
 $('min').addEventListener('input', e => { setMin(e.target.value); draw(); title(); if (sel) show(sel); });
 $('find').addEventListener('input', e => { const k = spell(e.target.value), a = k && data.artists.find(a => spell(a.name) === k); if (a) show(a, true); });
 addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) document.body.classList.add('over'); });
@@ -659,7 +759,7 @@ load(sampleLibrary());
 let width = 0;
 const ro = new ResizeObserver(() => { if (svg.clientWidth !== width) { width = svg.clientWidth; draw(); } }); ro.observe(svg);
 document.fonts?.ready.then(draw);
-window.playOrSkip = {analyze, readLibrary, picture, group, joinNames, get maybe() { return $('maybe').pairs.map(p => [p.small.name, p.big.name]); }, get data() { return data; }};
+window.playOrSkip = {analyze, readLibrary, friends, between, picture, group, joinNames, get maybe() { return $('maybe').pairs.map(p => [p.small.name, p.big.name]); }, get data() { return data; }};
 }
 </script>
 </body>

@@ -2,6 +2,14 @@
 
 This project analyzes your Apple Music listening data and generates visualizations for artist plays, skips, listening time, and more.
 
+## 🎧 Try It in Your Browser
+
+**[Open Play or Skip](https://mike02ike.github.io/Music/)** to see your own results. There's nothing to install: choose your `Library.xml` and it shows which artists you love, which you skip, and the songs you forgot about. You can also compare with a friend, or with an older export of your own.
+
+Your library file is read inside your browser and never uploaded.
+
+[![Play or Skip, with made-up sample artists](docs/preview.png)](https://mike02ike.github.io/Music/)
+
 ## 📊 Sample Charts
 
 ### Which artists do I love, and which do I just skip?
@@ -23,7 +31,7 @@ Every artist with 15+ plays, sorted into four groups by how often I play them an
 - **Songs:** most skipped, forgotten favorites, plays per month since added, and favorited vs not favorited
 - **Decades:** listening time by release decade
 
-## 📥 How to Use
+## 📥 Run the Notebook Yourself
 
 1. **Export Your Library**
    - Open **Apple Music** (or iTunes).

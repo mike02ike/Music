@@ -13,5 +13,8 @@ myvenv/
 !charts/top_artist_pairs.png
 !charts/most_skipped_songs.png
 
+# Link preview image for the web app
+!docs/preview.png
+
 # macOS metadata
 .DS_Store
