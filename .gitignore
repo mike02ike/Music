@@ -7,8 +7,11 @@ myvenv/
 # Ignore all XMLs
 *.xml
 
-# Ignore all PNGs
+# Ignore all PNGs except the README samples
 *.png
+!charts/plays_vs_skip_rate.png
+!charts/top_artist_pairs.png
+!charts/most_skipped_songs.png
 
 # macOS metadata
 .DS_Store
