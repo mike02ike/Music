@@ -2,7 +2,11 @@
 
 /* ---------- Quadrant chart ---------- */
 const svg = $('plot'), pen = document.createElement('canvas').getContext('2d'), DARK = '#1b1310';
-const QUADS = [['Ignored & skipped','#ff6a45'],['Popular but skipped','#ff9dbb'],['Slow burners','#8fd0ff'],['Favorites','#ffcf33']];
+const QUADS = [['Ignored & skipped','#a99bff'],['Popular but skipped','#ff86b0'],['Slow burners','#5fdccb'],['Favorites','#ffc93c']];
+// One symbol per group, drawn in a 24 by 24 box: cross, skip button, gem, star
+const SIGNS = ['M6 2 12 8 18 2 22 6 16 12 22 18 18 22 12 16 6 22 2 18 8 12 2 6Z', 'M2 4 10.5 12 2 20ZM10.5 4 19 12 10.5 20ZM19 4H22.5V20H19Z', 'M6.5 3H17.5L23 9.5 12 22 1 9.5Z', 'M12 1 15.3 8.2 23 9.1 17.3 14.4 18.8 22 12 18.2 5.2 22 6.7 14.4 1 9.1 8.7 8.2Z'];
+const PAINT = ['#ff2e3f', '#fff', '#2b7dff', '#fff23d']; // red cross, white skip button, blue gem, yellow star
+const sign = i => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="${SIGNS[i]}" fill="${PAINT[i]}"/></svg>`;
 const TITLE = '"Dela Gothic One",Impact,sans-serif', BODY = 'Figtree,system-ui,sans-serif';
 let data, plotted = {dots: []}, sel = null, lock = null, // sel is on show now, lock is the one clicked
    min = 15, own = false;
@@ -28,6 +32,8 @@ const layout = (g, w, h, scale = 1) => {
   const X = p => L(p) < m ? pad + (L(p) - lo) / (m - lo) * (cx - pad) : cx + (L(p) - m) / (H - m) * (w - 58 * scale - cx);
   const Y = r => r >= my ? cy - (r - my) / (top - my) * (cy - 62 * scale) : cy + (my - r) / my * (h - foot - 44 * scale - cy);
   const dots = list.map(a => ({a, x: X(a.plays), y: Y(a.rate), r: (small ? .7 : 1) * scale * (3 + 5 * (L(a.plays) - lo) / (H - lo)), far: Math.hypot((L(a.plays) - m) / (H - lo), (a.rate - my) / top)}));
+  const stars = standouts(g);
+  dots.forEach(d => { const i = stars.indexOf(d.a); if (i >= 0) { d.sign = i; d.r = (small ? 10 : 13) * scale; } });
   const rects = [[0,0,cx,cy],[cx,0,w-cx,cy],[0,cy,cx,h-cy],[cx,cy,w-cx,h-cy]].map((b, i) => [...b, QUADS[i][1]]);
   const texts = [], lines = [], boxes = [], marks = dots.map(d => [d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r]);
   const put = (t, x, y, size, weight = 400, align = 'start', face = BODY, dot) => texts.push({t, x, y, size, weight, align, face, dot});
@@ -48,7 +54,7 @@ const layout = (g, w, h, scale = 1) => {
   boxes.push([w - 74 * scale, 12 * scale, w, 36 * scale]);
   // The most played artists pick a label spot first, and may use one further away with a line
   pen.font = `600 ${fs}px ${BODY}`;
-  const f = headline(), named = f ? [f.love, f.skip?.name ? f.skip : null] : [], room = w / scale, lead = d => named.includes(d.a);
+  const room = w / scale, lead = d => d.sign >= 0;
   const big = new Set([...dots].sort((a, b) => lead(b) - lead(a) || b.a.plays - a.a.plays).slice(0, small ? 6 : room < 1000 ? 10 : 20));
   for (const d of [...dots].sort((a, b) => big.has(b) - big.has(a) || (big.has(a) ? lead(b) - lead(a) || b.a.plays - a.a.plays : b.far - a.far))) {
     const t = clip(d.a.name, small ? 16 : 26), wd = pen.measureText(t).width, mid = d.x - wd / 2;
@@ -74,20 +80,23 @@ const draw = () => {
   const w = svg.clientWidth, h = Math.round(Math.min(740, Math.max(500, w * .56))), g = group();
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.style.height = h + 'px';
   groups(g); $('card').disabled = !g;
-  if (!g) { plotted = {dots: []}; svg.innerHTML = `<rect width="${w}" height="${h}" fill="#ffcf33"/><text x="${w/2}" y="${h/2}" text-anchor="middle" font-size="17" font-weight="700">${min > 3 ? 'Not enough artists. Lower the play minimum.' : 'Not enough played artists for this chart.'}</text>`; return; }
+  if (!g) { plotted = {dots: []}; svg.innerHTML = `<rect width="${w}" height="${h}" fill="${QUADS[3][1]}"/><text x="${w/2}" y="${h/2}" text-anchor="middle" font-size="17" font-weight="700">${min > 3 ? 'Not enough artists. Lower the play minimum.' : 'Not enough played artists for this chart.'}</text>`; return; }
   const p = plotted = layout(g, w, h);
   svg.innerHTML = p.rects.map(b => `<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="${b[4]}"/>`).join('')
     + p.lines.map(l => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${DARK}" stroke-opacity=".6"/>`).join('')
-    + p.dots.map(d => `<circle cx="${d.x}" cy="${d.y}" r="${d.r}" fill="${DARK}" fill-opacity=".72"/>`).join('')
+    + p.dots.map(d => d.sign >= 0 ? '' : `<circle cx="${d.x}" cy="${d.y}" r="${d.r}" fill="${DARK}" fill-opacity=".72"/>`).join('')
+    + p.dots.map(d => d.sign >= 0 ? stamp(d) : '').join('')
     + p.texts.map(t => `<text x="${t.x}" y="${t.y}" font-size="${t.size}" font-weight="${t.weight}" text-anchor="${t.align}"${t.face === TITLE ? ' class="q"' : ''}>${esc(t.t)}</text>`).join('') + '<g id="ring"></g>';
   ring();
 };
+const stamp = d => `<path d="${SIGNS[d.sign]}" transform="translate(${d.x - d.r} ${d.y - d.r}) scale(${d.r / 12})" fill="${PAINT[d.sign]}" stroke="${DARK}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/>`;
+const halo = d => `<circle cx="${d.x}" cy="${d.y}" r="${d.r + (d.sign >= 0 ? 6 : 3)}" fill="${DARK}" stroke="#fff" stroke-width="3"/>${d.sign >= 0 ? stamp(d) : ''}`;
 // Ring around the chosen artist. The name tag only shows while pointing, so it never hides neighbors for long.
 const ring = tag => {
   const g = $('ring'), d = plotted.dots.find(d => d.a === sel), held = lock !== sel && plotted.dots.find(d => d.a === lock); if (!g) return;
-  let out = held ? `<circle cx="${held.x}" cy="${held.y}" r="${held.r + 3}" fill="${DARK}" stroke="#fff" stroke-width="3"/>` : '';
+  let out = held ? halo(held) : '';
   if (!d) { g.innerHTML = out; return; }
-  out += `<circle cx="${d.x}" cy="${d.y}" r="${d.r + 3}" fill="${DARK}" stroke="#fff" stroke-width="3"/>`;
+  out += halo(d);
   if (tag) {
     pen.font = `700 16px ${BODY}`;
     const extra = sameSpot(d.a).length, t = clip(d.a.name, 26) + (extra ? ` and ${extra} more` : ''), wd = pen.measureText(t).width + 20, x = Math.max(6, Math.min(plotted.w - wd - 6, d.x - wd/2)), y = d.y > 80 ? d.y - d.r - 44 : d.y + d.r + 12;
@@ -129,28 +138,46 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && lock) letGo(); });
 
 /* ---------- The four groups as lists ---------- */
 const groups = g => {
+  const stars = g ? standouts(g) : [];
   $('usual').textContent = g ? ` (about ${pct(g.my)} of the time)` : '';
   $('groups').innerHTML = !g ? '' : [3, 1, 2, 0].map(i => {
-    const set = g.sets[i], often = i % 2 ? `Played ${many(Math.ceil(g.mx), 'time')} or more` : `Played fewer than ${many(Math.ceil(g.mx), 'time')}`;
-    return `<section style="--c:${QUADS[i][1]}"><h2>${esc(QUADS[i][0])}</h2><p>${often}, skipped ${i < 2 ? 'more' : 'less'} than usual for you. ${many(set.length, 'artist')}.</p>${set.slice(0, 6).map(a => `<button type="button" data-a="${esc(a.name)}"><span>${esc(a.name)}</span>${pct(a.rate)}</button>`).join('')}</section>`;
+    const set = g.sets[i], star = stars[i], first = star ? [star, ...set.filter(a => a !== star)] : set, often = i % 2 ? `Played ${many(Math.ceil(g.mx), 'time')} or more` : `Played fewer than ${many(Math.ceil(g.mx), 'time')}`;
+    return `<section style="--c:${QUADS[i][1]}"><h2>${sign(i)}${esc(QUADS[i][0])}</h2><p>${often}, skipped ${i < 2 ? 'more' : 'less'} than usual for you. ${many(set.length, 'artist')}.</p>${first.slice(0, 6).map(a => `<button type="button" data-a="${esc(a.name)}"><span>${a === star ? sign(i) : ''}${esc(a.name)}</span>${pct(a.rate)}</button>`).join('')}</section>`;
   }).join('');
 };
 $('pick').addEventListener('click', e => { if (e.target.id === 'more') { setPics(true); return; } if (e.target.id === 'unlock') { letGo(); $('find').focus({preventScroll: true}); return; } const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); $('pick').querySelector('button')?.focus({preventScroll: true}); } });
 $('groups').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); svg.scrollIntoView({block: 'nearest'}); } });
 
 /* ---------- Headline ---------- */
-const headline = () => {
-  const g = group(); if (!g) return null;
-  const love = g.sets[3][0], often = g.sets[1].slice(0, Math.max(5, Math.ceil(g.sets[1].length / 4))), skip = often.length && [...often].sort((a, b) => b.rate - a.rate)[0];
-  return love && skip && skip.rate >= .05 ? {love, skip} : love ? {love} : null;
+// The artist who best fits each group, in the same order as QUADS
+const best = (list, value) => list.reduce((top, a) => !top || value(a) > value(top) ? a : top, null);
+const standouts = g => {
+  const [out, often, slow, love] = g.sets, most = often.slice(0, Math.max(5, Math.ceil(often.length / 4))), real = a => a && a.rate >= .05 ? a : null;
+  return [real(best(out, a => score(a.skips, a.plays))), real(best(most, a => a.rate)), best(slow, a => score(a.plays, a.skips)), love[0] || null];
+};
+// Different ways to say it. A new mix is picked each time a file is opened.
+const WORDS = [
+  ["You're not into {}", "You pass on {}", "You've got no patience for {}", "You're over {}", "You can live without {}", "You don't have time for {}", "You're just not feeling {}"],
+  ["You keep skipping {}", "You can't make up your mind about {}", "You run hot and cold on {}", "You play {}, then hit next", "You're picky about {}", "You need to be in the mood for {}", "You keep hitting next on {}"],
+  ["You should play more {}", "You're sleeping on {}", "You don't play {} enough", "Your hidden gem is {}", "You owe {} more plays", "You could use more {}", "You're quietly into {}"],
+  ["You love {}", "You can't get enough of {}", "You keep coming back to {}", "Your go-to is {}", "You've got a soft spot for {}", "You always have time for {}", "You're all about {}"]
+];
+const said = WORDS.map(() => 0);
+const reword = () => WORDS.forEach((w, i) => said[i] = (said[i] + 1 + Math.floor(Math.random() * (w.length - 1))) % w.length); // never the same one twice in a row
+const lines = () => {
+  const g = group(), s = g ? standouts(g) : [];
+  return [3, 1, 2, 0].filter(i => s[i]).map(i => { const t = WORDS[i][said[i]].replace('{}', () => s[i].name); return {i, a: s[i], text: /[.!?]$/.test(t) ? t : t + '.'}; });
 };
 const title = () => {
-  const f = own && headline();
-  $('title').textContent = !own ? 'Which artists do you love, and which do you just skip?' : !f ? "Here's how you listen." : f.skip ? `You love ${f.love.name}. You keep skipping ${f.skip.name}.` : `You love ${f.love.name}.`;
-  $('lede').textContent = !own ? "Drop in your Apple Music library file to find out. The file is read inside this page and never uploaded." : !f ? 'Your numbers are below.' : `You let ${f.love.name} play ${pct(1 - f.love.rate)} of the time over ${many(f.love.plays, 'play')}.${f.skip ? ` You still play ${f.skip.name} a lot, but skip ${pct(f.skip.rate)} of the time.` : ''}`;
+  const four = own ? lines() : [];
+  $('title').className = four.length ? 'four' : '';
+  if (four.length) $('title').innerHTML = four.map(l => `<span class="say"><i style="background:${QUADS[l.i][1]}">${sign(l.i)}</i><span>${esc(l.text)} <small>${many(l.a.plays, 'play')}, ${pct(l.a.rate)} skipped</small></span></span>`).join(' ');
+  else $('title').textContent = own ? "Here's how you listen." : 'Which artists do you love, and which do you just skip?';
+  $('lede').textContent = !own ? 'Drop in your Apple Music library file to find out. The file is read inside this page and never uploaded.' : four.length ? 'One standout from each group. Find their symbols on the chart.' : 'Your numbers are below.';
 };
 
 /* ---------- Picture to save ---------- */
+const drawSign = (x, i) => { const s = new Path2D(SIGNS[i]); x.lineWidth = 4; x.lineJoin = 'round'; x.strokeStyle = DARK; x.stroke(s); x.fillStyle = PAINT[i]; x.fill(s); };
 const picture = () => {
   const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), g = group();
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = DARK;
@@ -158,21 +185,28 @@ const picture = () => {
     let rows; for (; ; size -= 3) { x.font = `${weight} ${size}px ${face}`; rows = ['']; for (const w of t.split(' ')) { const n = (rows.at(-1) + ' ' + w).trim(); x.measureText(n).width > W - 100 && rows.at(-1) ? rows.push(w) : rows[rows.length - 1] = n; } if (size < 24 || rows.length <= max && rows.every(r => x.measureText(r).width <= W - 100)) break; }
     rows.forEach((r, i) => x.fillText(r, 50, y + size + i * size * 1.12)); return y + rows.length * size * 1.12;
   };
-  wrap(own ? $('title').textContent : 'Sample results, with made-up artists', 58, 44, TITLE, 3);
+  const four = own && lines();
+  if (four?.length) four.forEach((l, i) => {
+    const y = 40 + i * 54 + (4 - four.length) * 27; let size = 34; do x.font = `400 ${size--}px ${TITLE}`; while (size > 18 && x.measureText(l.text).width > W - 160);
+    x.fillStyle = QUADS[l.i][1]; x.fillRect(50, y, 44, 44); x.fillStyle = DARK;
+    x.save(); x.translate(58, y + 8); x.scale(28 / 24, 28 / 24); drawSign(x, l.i); x.restore(); x.fillText(l.text, 110, y + 34);
+  });
+  else wrap(own ? $('title').textContent : 'Sample results, with made-up artists', 58, 44, TITLE, 3);
   const top = 268, hh = 720;
   if (g) {
     const p = layout(g, W, hh, 1.45); x.save(); x.translate(0, top);
     p.rects.forEach(b => { x.fillStyle = b[4]; x.fillRect(b[0], b[1], b[2], b[3]); });
     x.strokeStyle = x.fillStyle = DARK; x.lineWidth = 1.5;
     p.lines.forEach(l => { x.beginPath(); x.moveTo(l[0], l[1]); x.lineTo(l[2], l[3]); x.stroke(); });
-    x.globalAlpha = .72; p.dots.forEach(d => { x.beginPath(); x.arc(d.x, d.y, d.r, 0, 7); x.fill(); }); x.globalAlpha = 1;
+    x.globalAlpha = .72; p.dots.forEach(d => { if (d.sign >= 0) return; x.beginPath(); x.arc(d.x, d.y, d.r, 0, 7); x.fill(); }); x.globalAlpha = 1;
+    p.dots.forEach(d => { if (!(d.sign >= 0)) return; x.save(); x.translate(d.x - d.r, d.y - d.r); x.scale(d.r / 12, d.r / 12); drawSign(x, d.sign); x.restore(); });
     p.texts.forEach(t => { x.font = `${t.weight} ${t.size}px ${t.face}`; x.textAlign = t.align === 'middle' ? 'center' : t.align; x.fillText(t.t, t.x, t.y); });
     x.restore();
   }
   x.fillStyle = DARK; x.textAlign = 'start';
   x.font = `400 30px ${TITLE}`; x.fillText('Top artists', 50, 1046);
   const five = [...data.artists].sort((a, b) => b.time - a.time).slice(0, 5);
-  five.forEach((a, i) => { const y = 1092 + i * 40; x.font = `600 27px ${BODY}`; x.textAlign = 'start'; x.fillText(clip(a.name, 28), 50, y); x.fillStyle = '#ff6a45'; x.fillRect(470, y - 20, 420 * a.time / (five[0].time || 1), 22); x.fillStyle = DARK; x.textAlign = 'end'; x.fillText(hours(a.time), W - 50, y); });
+  five.forEach((a, i) => { const y = 1092 + i * 40; x.font = `600 27px ${BODY}`; x.textAlign = 'start'; x.fillText(clip(a.name, 28), 50, y); x.fillStyle = QUADS[1][1]; x.fillRect(470, y - 20, 420 * a.time / (five[0].time || 1), 22); x.fillStyle = DARK; x.textAlign = 'end'; x.fillText(hours(a.time), W - 50, y); });
   x.textAlign = 'start'; x.font = `600 23px ${BODY}`; x.fillText(`Play or Skip: ${fmt(data.total / 36e5)} hours, ${many(data.count, 'song')}, ${many(data.artists.length, 'artist')}`, 50, H - 32);
   return new Promise(done => c.toBlob(done, 'image/png'));
 };

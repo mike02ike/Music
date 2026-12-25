@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#17110f);--ink:light-dark(#1b1310,#fff4ec);--soft:light-dark(#6b5c55,#c4b1a6);--line:light-dark(#e6dcd5,#40322c);--yel:#ffcf33;--pink:#ff9dbb;--red:#ff6a45;--blue:#8fd0ff;--dark:#1b1310}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17110f);--ink:light-dark(#1b1310,#fff4ec);--soft:light-dark(#6b5c55,#c4b1a6);--line:light-dark(#e6dcd5,#40322c);--yel:#ffc93c;--pink:#ff86b0;--red:#a99bff;--blue:#5fdccb;--dark:#1b1310}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -57,7 +57,7 @@ input[type=range]{height:44px;width:200px;accent-color:var(--red)}
 .bars b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .bars i{display:block;height:12px;margin-top:4px;background:var(--c);min-width:3px}
 .more{margin:6px 10px 0 0}
-.pic{flex:none;display:grid;place-items:center;overflow:hidden;width:48px;height:48px;background:var(--c,#ffcf33);color:#1b1310;font:400 20px "Dela Gothic One",Impact,sans-serif}
+.pic{flex:none;display:grid;place-items:center;overflow:hidden;width:48px;height:48px;background:var(--c,#ffc93c);color:#1b1310;font:400 20px "Dela Gothic One",Impact,sans-serif}
 .pic.round{border-radius:50%}.pic img{width:100%;height:100%;object-fit:cover;display:block}
 .bars li.has{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center}.bars li.has>section{display:block}
 #pick.room{flex-basis:100%;max-width:none}#pick.has{display:grid;grid-template-columns:240px minmax(0,66ch);gap:28px;align-items:start}#pick .pic{width:240px;height:240px;font-size:96px}
@@ -79,3 +79,11 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
 #fix label{display:grid;gap:4px;font-weight:600;font-size:15px}
 #fix ul{list-style:none;padding:0;margin:0}#fix li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding:10px 0;margin:0}
 #fix li span{flex:1 1 260px}#fix h3{font-size:17px;margin:20px 0 8px}
+
+.sign{width:1em;height:1em;flex:none;overflow:visible;stroke:var(--dark);stroke-width:4;stroke-linejoin:round;paint-order:stroke}
+h1.four{display:grid;text-wrap:wrap;gap:12px;font-size:clamp(21px,3vw,34px)}
+.say{display:flex;gap:14px;align-items:center}.say>span{overflow-wrap:anywhere}
+.say i{flex:none;display:grid;place-items:center;width:1.6em;height:1.6em;color:var(--dark)}
+.say small{font:400 16px Figtree,system-ui,sans-serif;color:var(--soft);white-space:nowrap;margin-left:6px}
+.groups h2 .sign{margin-right:.4em;vertical-align:-.1em}.groups button .sign{margin-right:.4em;vertical-align:-.12em}
+@media(max-width:480px){.say small{display:block;margin:2px 0 0;font-size:14px}}

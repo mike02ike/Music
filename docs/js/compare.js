@@ -76,8 +76,8 @@ const vsDraw = () => {
 let nameTimer;
 for (const id of ['na', 'nb']) $(id).addEventListener('input', () => { clearTimeout(nameTimer); nameTimer = setTimeout(() => { if (second) vsDraw(); }, 250); });
 const vsPicture = () => {
-  const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), M = 54, colors = ['#ffcf33', '#ff9dbb', '#ff6a45', '#fff'];
-  x.fillStyle = '#8fd0ff'; x.fillRect(0, 0, W, H); x.fillStyle = DARK;
+  const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), M = 54, colors = [QUADS[3][1], QUADS[1][1], QUADS[0][1], '#fff'];
+  x.fillStyle = QUADS[2][1]; x.fillRect(0, 0, W, H); x.fillStyle = DARK;
   const fit = (t, size, face, weight, max) => { x.font = `${weight} ${size}px ${face}`; if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + '…').width > max) t = t.slice(0, -1); return t.trimEnd() + '…'; };
   let size = 60, rows; for (; ; size -= 3) { x.font = `400 ${size}px ${TITLE}`; rows = ['']; for (const w of vsData.title.split(' ')) { const n = (rows.at(-1) + ' ' + w).trim(); x.measureText(n).width > W - M * 2 && rows.at(-1) ? rows.push(w) : rows[rows.length - 1] = n; } if (size < 30 || rows.length <= 3) break; }
   rows.forEach((t, i) => x.fillText(t, M, 100 + i * size * 1.12));

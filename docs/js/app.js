@@ -49,7 +49,7 @@ const take = async file => {
   try {
     const lib = readLibrary(await file.text());
     if (!lib.songs.some(s => s.plays)) throw Error('That library has no music with play counts, so there is nothing to chart.');
-    if (!own) { second = null; $('vsay').textContent = ''; } own = true; load(lib); $('sample').hidden = false; $('how').open = false;
+    if (!own) { second = null; $('vsay').textContent = ''; } own = true; reword(); load(lib); $('sample').hidden = false; $('how').open = false;
     say(`Showing your library: ${many(lib.songs.length, 'song')}, exported ${lib.date.toLocaleDateString()}.${lib.left ? ` Left out ${fmt(lib.left)} podcasts, shows, movies or audiobooks.` : ''}${lib.songs.some(s => s.skips) ? '' : ' This library has no skips recorded, so nothing shows as skipped.'}`);
   } catch (err) { say(`${err.message || 'That file could not be read.'} Still showing ${own ? 'your last library' : 'the sample data'}.`, true); }
 };
