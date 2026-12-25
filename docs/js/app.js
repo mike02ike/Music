@@ -34,12 +34,13 @@ $('fix').addEventListener('click', e => {
 const setMin = v => { min = +v; $('min').value = v; $('minv').textContent = v; };
 const load = lib => {
   library = lib; data = analyze(lib); sel = lock = null;  expanded.clear(); $('find').value = '';
-  setMin(data.artists.filter(a => a.plays >= 15).length >= 20 ? 15 : 3);
+  setMin(3);
   $('names').innerHTML = [...data.artists].sort((a, b) => b.plays - a.plays).slice(0, 1500).map(a => `<option value="${esc(a.name)}">`).join('');
   $('nums').innerHTML = [[fmt(data.total/36e5), 'hours listened'], [fmt(data.count), data.count === 1 ? 'song in the library' : 'songs in the library'], [fmt(data.artists.length), data.artists.length === 1 ? 'artist' : 'different artists'], [fmt(data.half), data.half === 1 ? 'artist makes up half of the listening' : 'artists make up half of the listening']].map(n => `<div><b>${n[0]}</b>${n[1]}</div>`).join('');
-  $('picbar').hidden = !own; if (!own && pics) setPics(false);
+  $('picbar').hidden = !own && !!window.claude;
   draw(); lists(); title(); fixUI(); vsDraw();
   show(null);
+  if (pics !== (own && want)) setPics(own && want); else picLabel();
 };
 const say = (t, bad) => { $('status').textContent = t; $('status').className = bad ? 'bad' : ''; };
 const take = async file => {

@@ -61,19 +61,23 @@ const findBands = songs => {
 /* ---------- Genres ---------- */
 const GENRES = Object.create(null);
 for (const [to, from] of Object.entries({
-  'Hip-Hop/Rap':'Rap|Hip-Hop|Gangsta Rap|Alternative Rap|Hip Hop/Rap|Dirty South|Hardcore Rap|Hip Hop|Hip-hop|Trap',
-  'R&B/Soul':'Soul|R&B|Contemporary R&B|Neo-Soul','EDM':'Electronic|Electronica|Dance|House|Techno|Trance|Dubstep','Alternative':'Alt. Rock|Indie Rock|Singer/Songwriter|Punk|Grunge|Alternative & Punk|Indie','Country':'Contemporary Country|Traditional Country|Country & Folk',
+  'Hip-Hop/Rap':'Rap|Hip-Hop|Gangsta Rap|Alternative Rap|Hip Hop/Rap|Dirty South|Hardcore Rap|Hardcore|Hip Hop|Hip-hop|Trap',
+  'R&B/Soul':'Soul|R&B|Contemporary R&B|Neo-Soul','EDM':'Electronic|Electronica|Dance|House|Techno|Trance|Dubstep','Alternative':'Alt. Rock|Europe|Indie Rock|Singer/Songwriter|Punk|Grunge|Alternative & Punk|Indie','Country':'Contemporary Country|Traditional Country|Country & Folk',
   'Rock':'Metal|Hard Rock|Classic Rock|Heavy Metal|Rock & Roll','Afrobeats':'Amapiano|Afro-fusion|African|Alte|Afro-Beat|Afro-Pop|Highlife',
   'Latino':'Latin|Latin Urban|Reggaeton|Regional Mexican|Urbano latino|Música Mexicana','Pop':'Indie Pop|Pop/Rock','Other':'Soundtrack|New Wave|Holiday|TV Soundtrack'}))
   for (const g of from.split('|')) GENRES[g] = to;
 // Labels that say little on their own. Use the artist's usual genre instead, if the library shows one.
-const VAGUE = new Set(['Worldwide', 'World', 'Hardcore', 'Europe', 'International', 'Unknown', 'Other', 'Unclassifiable', 'General']);
+const VAGUE = new Set(['Worldwide', 'World', 'International', 'Unknown', 'Other', 'Unclassifiable', 'General']);
+// Artists whose "Worldwide" songs always count as Afrobeats
+const AFRO = new Set(['Kelvyn Boy', 'Maleek Berry', 'Chief Stephen Osita Osadebe'].map(spell));
 const usualGenres = (songs, lists) => {
   const by = new Map();
   songs.forEach((s, i) => { if (!VAGUE.has(s.genre)) for (const a of lists[i]) { const m = by.get(spell(a)) || by.set(spell(a), new Map()).get(spell(a)), g = GENRES[s.genre] || s.genre; m.set(g, (m.get(g) || 0) + 1); } });
   return (s, list) => {
     if (!VAGUE.has(s.genre)) return GENRES[s.genre] || s.genre;
+    // Apple's catch-all "Worldwide" is Afrobeats only if one of the song's artists has other Afrobeats songs here, or is in AFRO
+    if (s.genre === 'Worldwide') return list.some(a => AFRO.has(spell(a)) || by.get(spell(a))?.has('Afrobeats')) ? 'Afrobeats' : 'World';
     for (const a of list) { const m = by.get(spell(a)); if (m) return [...m].sort((x, y) => y[1] - x[1])[0][0]; }
-    return s.genre;
+    return s.genre === 'Unknown' || s.genre === 'World' ? s.genre : 'Other';
   };
 };

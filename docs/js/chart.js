@@ -9,7 +9,7 @@ const PAINT = ['#ff2e3f', '#fff', '#2b7dff', '#fff23d']; // red cross, white ski
 const sign = i => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="${SIGNS[i]}" fill="${PAINT[i]}"/></svg>`;
 const TITLE = '"Dela Gothic One",Impact,sans-serif', BODY = 'Figtree,system-ui,sans-serif';
 let data, plotted = {dots: []}, sel = null, lock = null, // sel is on show now, lock is the one clicked
-   min = 15, own = false;
+   min = 3, own = false;
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 
 // Sort artists into the four groups around the middle artist
@@ -145,7 +145,7 @@ const groups = g => {
     return `<section style="--c:${QUADS[i][1]}"><h2>${sign(i)}${esc(QUADS[i][0])}</h2><p>${often}, skipped ${i < 2 ? 'more' : 'less'} than usual for you. ${many(set.length, 'artist')}.</p>${first.slice(0, 6).map(a => `<button type="button" data-a="${esc(a.name)}"><span>${a === star ? sign(i) : ''}${esc(a.name)}</span>${pct(a.rate)}</button>`).join('')}</section>`;
   }).join('');
 };
-$('pick').addEventListener('click', e => { if (e.target.id === 'more') { setPics(true); return; } if (e.target.id === 'unlock') { letGo(); $('find').focus({preventScroll: true}); return; } const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); $('pick').querySelector('button')?.focus({preventScroll: true}); } });
+$('pick').addEventListener('click', e => { if (e.target.id === 'more') { choosePics(true); return; } if (e.target.id === 'unlock') { letGo(); $('find').focus({preventScroll: true}); return; } const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); $('pick').querySelector('button')?.focus({preventScroll: true}); } });
 $('groups').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { hold(data.artists.find(a => a.name === b.dataset.a)); svg.scrollIntoView({block: 'nearest'}); } });
 
 /* ---------- Headline ---------- */

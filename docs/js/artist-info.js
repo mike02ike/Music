@@ -1,6 +1,6 @@
 // Photos from Deezer and bios from Wikipedia
 
-/* ---------- Pictures from Deezer, only after the viewer turns them on ---------- */
+/* ---------- Pictures from Deezer, unless the viewer turns them off ---------- */
 // Deezer answers with a script. It runs in a sealed-off frame, so it can never reach the library on this page.
 let pics = false, frame = null, asks = 0, misses = 0;
 const cache = new Map(), waiting = new Map(), line = [];
@@ -112,12 +112,22 @@ const fillBio = async a => {
   if (lock === a) heldHeight = $('pick').offsetHeight;
 };
 
+// Pictures start on. "want" is the viewer's choice. "pics" is on only while their own library is showing.
+let want = !window.claude;
+const picLabel = () => {
+  if (window.claude) return;
+  $('pics').setAttribute('aria-pressed', want); $('pics').textContent = want ? 'Hide pictures and bios' : 'Show pictures and bios';
+  const see = 'Those sites see which artists and albums you look at, but not your file or your play counts.';
+  $('picnote').innerHTML = pics ? `Pictures from <a href="https://www.deezer.com" style="color:inherit">Deezer</a>, bios from <a href="https://en.wikipedia.org" style="color:inherit">Wikipedia</a>. ${see} A colored initial means there was no exact match.`
+    : want ? `When you open your library, artist photos and album covers load from Deezer and short bios load from Wikipedia. ${see}`
+    : `Adds artist photos and album covers from Deezer, and each artist's age, hometown and a short bio from Wikipedia. ${see}`;
+};
 const setPics = on => {
-  pics = on; misses = 0; $('pics').setAttribute('aria-pressed', on); $('pics').textContent = on ? 'Hide pictures and bios' : 'Show pictures and bios';
-  $('picnote').innerHTML = on ? 'Pictures from <a href="https://www.deezer.com" style="color:inherit">Deezer</a>, bios from <a href="https://en.wikipedia.org" style="color:inherit">Wikipedia</a>. Point at an artist to see theirs. A colored initial means there was no exact match.' : "Adds artist photos and album covers from Deezer, and each artist's age, hometown and a short bio from Wikipedia when you point at them. Those sites see which artists and albums you look at, but not your file or your play counts.";
+  pics = on; misses = 0; picLabel();
   if (on && !frame) { frame = document.createElement('iframe'); frame.setAttribute('sandbox', 'allow-scripts'); frame.hidden = true; frame.title = ''; frame.srcdoc = FRAME; document.body.append(frame); }
   if (!on) { line.length = 0; cache.clear(); }
   lists(); show(sel);
 };
-$('pics').addEventListener('click', () => setPics(!pics));
+const choosePics = on => { want = on; if (own) setPics(on); else picLabel(); };
+$('pics').addEventListener('click', () => choosePics(!want));
 if (window.claude) { $('pics').hidden = true; $('picnote').textContent = "Artist photos, album covers and bios work on the web version of this page. They can't load inside Claude."; }

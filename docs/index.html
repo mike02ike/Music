@@ -32,7 +32,7 @@
     <span id="status" role="status">Showing sample data, with made-up artists and songs.</span>
   </div>
   <div id="picbar" hidden>
-    <button id="pics" type="button" aria-pressed="false">Show pictures and bios</button>
+    <button id="pics" type="button" aria-pressed="true">Hide pictures and bios</button>
     <p id="picnote">Adds artist photos and album covers from Deezer, and each artist's age, hometown and a short bio from Wikipedia when you point at them. Those sites see which artists and albums you look at, but not your file or your play counts.</p>
   </div>
   <details id="how"><summary>How do I get my library file?</summary>
@@ -51,7 +51,7 @@
   <div class="tools">
     <p id="pick" aria-live="polite"></p>
     <label for="find">Find an artist<input type="search" id="find" list="names" autocomplete="off"></label><datalist id="names"></datalist>
-    <label for="min"><span>Only artists with <output id="minv">15</output>+ plays</span><input type="range" id="min" min="3" max="60" value="15"></label>
+    <label for="min"><span>Only artists with <output id="minv">3</output>+ plays</span><input type="range" id="min" min="3" max="60" value="3"></label>
   </div>
   <p class="note">The symbol in each color marks that group's standout: your most played favorite, the popular artist you skip most, a slow burner you hardly skip, and the one you pass on. Hover over a dot for a quick look, or click it to lock that artist. Click an empty spot to unlock. Some artists share a dot, so click it again for the next one. The dividing lines are your own middle artist, so "skipped" means more than usual for you<span id="usual"></span>. Both scales are stretched to give each group room.</p>
   <div class="groups" id="groups"></div>
