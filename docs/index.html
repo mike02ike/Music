@@ -123,8 +123,9 @@ input[type=range]{height:44px;width:200px;accent-color:var(--red)}
 .pic{flex:none;display:grid;place-items:center;overflow:hidden;width:48px;height:48px;background:var(--c,#ffcf33);color:#1b1310;font:400 20px "Dela Gothic One",Impact,sans-serif}
 .pic.round{border-radius:50%}.pic img{width:100%;height:100%;object-fit:cover;display:block}
 .bars li.has{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center}.bars li.has>section{display:block}
-#pick.has{display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:start}#pick .pic{width:84px;height:84px;font-size:34px}
-@media(max-width:600px){#pick.has{grid-template-columns:56px 1fr;gap:12px}#pick .pic{width:56px;height:56px;font-size:24px}}
+#pick.room{flex-basis:100%;max-width:none}#pick.has{display:grid;grid-template-columns:240px minmax(0,66ch);gap:28px;align-items:start}#pick .pic{width:240px;height:240px;font-size:96px}
+@media(max-width:900px){#pick.has{grid-template-columns:180px minmax(0,1fr);gap:20px}#pick .pic{width:180px;height:180px;font-size:72px}}
+@media(max-width:600px){#pick.has{grid-template-columns:minmax(0,1fr);gap:14px}}
 footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
 </style>
 <section class="band"><div class="in nums" id="nums"></div></section>
@@ -601,15 +602,17 @@ setInterval(() => { // about 7 a second, under Deezer's limit
 }, 140);
 const safe = u => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.endsWith('.dzcdn.net') && !x.pathname.includes('//') ? x.href : ''; } catch { return ''; } };
 const plain = t => spell(t.replace(/\s*[(\[][^)\]]*[)\]]/g, '')); // album name without "(Deluxe)" and the like
-const lookup = (kind, name, artist) => {
-  const key = kind + '\u0000' + spell(name) + '\u0000' + spell(artist || '');
-  if (!cache.has(key)) cache.set(key, ask(`https://api.deezer.com/search/${kind}?limit=15&q=${encodeURIComponent(kind === 'artist' ? name : `artist:"${artist}" album:"${name.replace(/\s*[(\[][^)\]]*[)\]]/g, '')}"`)}`).then(list => {
+const lookup = (kind, name, artist, first) => {
+  const key = kind + '\u0000' + spell(name) + '\u0000' + spell(artist || ''), url = `https://api.deezer.com/search/${kind}?limit=15&q=${encodeURIComponent(kind === 'artist' ? name : `artist:"${artist}" album:"${name.replace(/\s*[(\[][^)\]]*[)\]]/g, '')}"`)}`;
+  if (!cache.has(key)) cache.set(key, ask(url).then(list => {
     if (!list) { cache.delete(key); misses++; if (misses === 4) $('picnote').textContent = "Deezer isn't answering right now, so some pictures are missing. Turn pictures off and on to try again."; return {url: '', failed: true}; }
     // Only an exact name counts. If two artists share it, take the one with more fans.
     const hits = kind === 'artist' ? list.filter(x => spell(String(x.name)) === spell(name)).sort((a, b) => b.nb_fan - a.nb_fan)
       : list.filter(x => plain(String(x.title)) === plain(name) && spell(String(x.artist?.name || '')) === spell(artist)).sort((a, b) => (spell(String(b.title)) === spell(name)) - (spell(String(a.title)) === spell(name)));
-    return hits.length ? {url: safe(kind === 'artist' ? hits[0].picture_medium : hits[0].cover_medium), id: hits[0].id} : {url: ''};
+    return hits.length ? {url: safe(kind === 'artist' ? hits[0].picture_medium : hits[0].cover_medium), big: safe(hits[0].picture_big), id: hits[0].id} : {url: ''};
   }));
+  const at = first ? line.findIndex(l => l.url === url) : -1; // the artist being pointed at skips the queue
+  if (at > 0) line.unshift(...line.splice(at, 1));
   return cache.get(key);
 };
 const spot = (kind, name, artist) => `<span class="pic${kind === 'artist' ? ' round' : ''}" aria-hidden="true" data-kind="${kind}" data-name="${esc(name)}" data-artist="${esc(artist || '')}">${esc([...name.replace(/^[^\p{L}\p{N}]+/u, '') || name][0].toUpperCase())}</span>`;
@@ -617,7 +620,7 @@ const fill = root => {
   if (!pics) return;
   root.querySelectorAll('.pic:not([data-asked])').forEach(async p => {
     p.dataset.asked = 1;
-    const {url} = await lookup(p.dataset.kind, p.dataset.name, p.dataset.artist); if (!url || !pics || !p.isConnected) return;
+    const hit = await lookup(p.dataset.kind, p.dataset.name, p.dataset.artist, !!p.closest('#pick')), url = p.closest('#pick') && hit.big || hit.url; if (!url || !pics || !p.isConnected) return;
     const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.onload = () => p.replaceChildren(img); img.src = url;
   });
 };
@@ -651,7 +654,7 @@ const placeOf = async id => {
   return name && more && !/ and |;/.test(more) && !more.includes(name) ? `${name}, ${more}` : name;
 };
 const bioOf = async name => {
-  const hit = await lookup('artist', name); if (hit.failed) throw Error('Deezer');
+  const hit = await lookup('artist', name, '', true); if (hit.failed) throw Error('Deezer');
   const id = await findPerson(name, hit.id); if (!id) return null;
   const e = (await wikidata({action: 'wbgetentities', ids: id, props: 'claims|descriptions|sitelinks', languages: 'en', sitefilter: 'enwiki'})).entities[id];
   const human = facts(e, 'P31').some(v => v.id === 'Q5'), born = human && dateOf(e, 'P569'), died = human && dateOf(e, 'P570'), gone = human && facts(e, 'P570').length > 0, began = !human && dateOf(e, 'P571');
